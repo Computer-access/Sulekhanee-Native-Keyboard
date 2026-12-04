@@ -1,23 +1,34 @@
 # Sulekhanee Native Keyboard
 
-Keyboards for Windows 10 and 11 for thirteen Indian languages, made with screen-reader
-users in mind:
+Simple, fast keyboards for Windows 10 and 11 for everyone who writes Indian languages,
+made especially for typing **Sanskrit** comfortably. Thirteen languages:
 
-ಕನ್ನಡ Kannada · संस्कृतम् Sanskrit · हिन्दी Hindi · मराठी Marathi · कोंकणी Konkani ·
+संस्कृतम् Sanskrit · ಕನ್ನಡ Kannada · हिन्दी Hindi · मराठी Marathi · कोंकणी Konkani ·
 తెలుగు Telugu · தமிழ் Tamil · മലയാളം Malayalam · ਪੰਜਾਬੀ Punjabi · ગુજરાતી Gujarati ·
 বাংলা Bengali · অসমীয়া Assamese · ଓଡ଼ିଆ Odia
 
 ## The idea
 One key gives a vowel. After a consonant it writes the vowel sign (matra), anywhere else
 the standalone vowel: <kbd>k</kbd> <kbd>e</kbd> = ಕೆ, <kbd>e</kbd> = ಎ. No dead keys, no
-composition windows, nothing to look at - you type and hear the letters.
+composition windows, no pop-up word lists: you simply type and the right letter appears.
 
+## Made for Sanskrit
+- Sanskrit has its own layout, designed by the authors for Sanskrit texts, with all its
+  letters on the keyboard (ऋ ॠ and the other vowels, anusvara, visarga).
+- **Avagraha (ऽ) comes by itself**: press <kbd>a</kbd> right after ए / ओ or their signs
+  (े ो) and you get ऽ, as Sanskrit needs: <kbd>s</kbd> <kbd>o</kbd> <kbd>a</kbd> = सोऽ
+  (सोऽहम्). No special key to remember.
+- **Sanskrit in Kannada script** works the same way: <kbd>a</kbd> after ಏ ಓ (and ಎ ಒ) gives
+  ಽ, so Sanskrit texts can be typed in Kannada letters too.
+
+## For every language
 - Kannada and Sanskrit use the authors' own layouts; the other languages follow the
   reference keyboard charts ([docs/KEYBOARDS.html](docs/KEYBOARDS.html) lists every key).
-- Works in every app (Win32, Word, Chrome/Edge, WPF, ...), in 64- and 32-bit programs.
-- Typed letters and Space are announced by screen readers (tested with NVDA).
-- Switch with <kbd>Alt+Shift</kbd> or <kbd>Win+Space</kbd>; **Sulekhanee Settings** sets
+- Works in every app (Word, Chrome/Edge, Notepad, ...), in 64- and 32-bit programs.
+- Change any key yourself in **Sulekhanee Settings**, Edit layout.
+- Switch with <kbd>Alt+Shift</kbd> or <kbd>Win+Space</kbd>; **Sulekhanee Settings** also sets
   the switching keys, the keyboards in the list, per-app keyboards and more.
+- Screen readers such as NVDA announce the typed letters too.
 
 ## Install
 Download `SulekhaneeNativeKeyboard-Setup-<version>.exe` from the
