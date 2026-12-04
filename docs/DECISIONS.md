@@ -1,0 +1,329 @@
+# Decisions (developer-confirmed)
+
+Layout and behaviour decisions of Sulekhanee Native Keyboard, in the order they
+were made. Later decisions override earlier ones (noted where they do). The code
+refers to them as D1, D2, ...
+
+## D1. Vowel mapping (Devanagari side; Sanskrit product, and Kannada where it shares keys)
+(Shift+E / Shift+O later changed by D9.)
+Unshifted = standalone vowel. Shifted = standalone vowel. Matra is produced after a consonant.
+
+| Key | Standalone vowel | Matra after consonant |
+|-----|------------------|-----------------------|
+| a   | अ                | (inherent a, nothing) |
+| A   | आ                | ा                     |
+| i   | इ                | ि                     |
+| I   | ई                | ी                     |
+| u   | उ                | ु                     |
+| U   | ऊ                | ू                     |
+| e   | ए                | े                     |
+| E   | ऐ                | ै                     |
+| o   | ओ                | ो                     |
+| O   | औ                | ौ                     |
+
+Matra column is the standard Devanagari sign for each vowel. Developer to confirm the matra column.
+
+## D1a. Matra column confirmed as listed above (no change).
+
+## D2. Avagraha rule
+- If key `a` is pressed immediately after the standalone vowel ए or ओ, the output is ऽ (U+093D) instead of अ.
+- Confirmed: applies both after the standalone ए/ओ and after their matra forms (े, ो), so ठे + a = ठऽ.
+- Scope is 'previous output character is ए/ओ or its matra'. Applies to Devanagari (Sanskrit product). Kannada avagraha is not decided.
+
+## D3. Shift+V and Shift+Y (corrected by the developer 2026-11-26)
+- Unshifted `v` = ವ / व and `y` = ಯ / य (consonants, unchanged).
+- Shift+V = ಔ standalone, ೌ after a consonant. Shift+Y = ಐ standalone, ೈ after a consonant.
+- Sanskrit the same: Shift+V = औ / ौ, Shift+Y = ऐ / ै.
+- (The first version of this note had V and Y swapped; this is the developer's correction.)
+
+## D4. Kannada vowel mapping (replaces the Devanagari column for Kannada)
+Kannada has short/long pairs for e and o, so the Devanagari O=औ rule does not apply.
+
+| Key     | Standalone | Matra after consonant |
+|---------|------------|-----------------------|
+| a       | ಅ          | (inherent a, nothing) |
+| A       | ಆ          | ಾ                     |
+| i       | ಇ          | ಿ                     |
+| I       | ಈ          | ೀ                     |
+| u       | ಉ          | ು                     |
+| U       | ಊ          | ೂ                     |
+| e       | ಎ          | ೆ                     |
+| E       | ಏ          | ೇ                     |
+| o       | ಒ          | ೊ                     |
+| O       | ಓ          | ೋ                     |
+| V (Shift+v) | ಔ      | ೌ                     |
+| Y (Shift+y) | ಐ      | ೈ                     |
+
+- Unshifted v = ವ, unshifted y = ಯ (consonants, unchanged).
+- Avagraha for Kannada: see D5.
+- The current Kannada.klc places ಏ, ಐ, ಔ on other keys (`,` `.` `]`). These must be moved to match D4 when the layout is regenerated.
+
+
+## D5. Kannada avagraha (mirrors D2, extended for Sanskrit words)
+- Key `a` pressed immediately after standalone ಎ, ಏ, ಒ or ಓ, or after their matra forms (ೆ, ೇ, ೊ, ೋ), outputs ಽ (U+0CBD) instead of ಅ.
+- Examples: ಎ + a = ಎಽ; ಕೆ + a = ಕೆಽ; ಏ + a = ಏಽ; ಕೋ + a = ಕೋಽ.
+- Reason: Sanskrit has only long e and o (ए, ओ). When Sanskrit words are written in Kannada script, the long forms ಏ and ಓ are needed, so avagraha must follow them too.
+- Short ಎ and ಒ are included for Kannada words, matching D2.
+
+## D6. Old standalone-vowel keys removed (developer 2026-11-26)
+Vowels come only from the vowel keys (D1/D4). The old KLC vowel keys type plain punctuation:
+
+| Key | Kannada before | Sanskrit before | Now |
+|-----|----------------|-----------------|-----|
+| `;` / Shift | ಇ / ಈ | इ / ई | `;` / `:` |
+| `'` / Shift | ಉ / ಊ | उ / ऊ | `'` / `"` |
+| `[` / Shift | ಒ / ಓ | (ऋ / { kept) | Kannada: `[` / `{` |
+| `]` / Shift | ಔ / nukta | (ॠ / } kept) | Kannada: `]` / `}` |
+| Shift+`,` | ಏ | ओ | `<` |
+| Shift+`.` | ಐ | (॥ kept) | Kannada: `>` |
+
+Sanskrit `[` `]` also became `[ {` `] }` (ऋ ॠ moved, see D8).
+
+## D8. No character on two keys; missing characters added (developer 2026-11-26)
+Checked by `tools/test_klc2table.py` for both products. Same layout in both scripts:
+
+| Key | Kannada | Sanskrit |
+|-----|---------|----------|
+| Z / Shift+Z | ಞ / nukta ಼ | ञ / nukta ़ |
+| Shift+X | ಌ | ऌ |
+| Shift+F | ಋ (KLC) | ऋ (was ॄ) |
+| AltGr+R / Shift+AltGr+R | ಱ / ೄ | ऱ / ॄ |
+| AltGr+F / Shift+AltGr+F | ೠ / ೡ | ॠ / ॡ |
+| AltGr+L / Shift+AltGr+L | ೞ / ೢ | ऴ / ॢ |
+| AltGr+H / Shift+AltGr+H | ೱ / ೲ | ᳵ / ᳶ |
+| AltGr+M | ಁ | (ँ stays on Shift+6) |
+| AltGr+N | ೝ | ऩ (KLC) |
+| AltGr+. / Shift+AltGr+. | । / ॥ | (। ॥ stay on . and Shift+.) |
+| Shift+` | ್ + ZWNJ (KLC) | ् + ZWNJ (nukta moved to Shift+Z) |
+
+## D10. Vocalic R, RR, L are vowel keys (developer 2026-11-26)
+Standalone vowel when alone, matra after a consonant (same rule as D1/D4):
+
+| Key | Kannada | Sanskrit |
+|-----|---------|----------|
+| Shift+R | ಋ / ೃ | ऋ / ृ |
+| Shift+F | ೠ / ೄ | ॠ / ॄ |
+| Shift+X | ಌ / ೢ | ऌ / ॢ |
+| AltGr+F / Shift+AltGr+F | ೡ / ೣ | ॡ / ॣ |
+
+This replaces the D8 rows for Shift+F, AltGr+F, Shift+AltGr+R (now free) and
+Shift+AltGr+L (now free).
+
+## D11. Matra whenever a consonant is before the caret (developer 2026-11-26)
+A vowel key gives the matra whenever the character directly before the caret is a
+consonant - also after a mouse click or arrow keys. (Replaces the first rule "consonant
+produced in this session".) Where the text before the caret cannot be read (IMM32 apps
+other than Edit/RichEdit controls), the service uses its memory of what it typed.
+
+## D12. Screen readers: how typed text reaches the app
+Typed characters must be announced in every app, once, and Space must be "space":
+- IMM32 apps (most Win32 programs): plain TSF insertion; the app receives WM_CHAR.
+- Chromium (Chrome, Edge, Electron; window class `Chrome_*`): posted WM_CHAR.
+- Microsoft Word (`_WwG`): posted WM_CHAR (0.2.0). With a composition NVDA repeated
+  the word at Space and said the word instead of "space" (developer's report).
+- Other document-based apps (WPF, ...): one TSF composition per word.
+- The user can force one way in Sulekhanee Settings ("Typed text is sent to apps as").
+
+## D13. Name (developer 2026-11-30)
+The product is **Sulekhanee Native Keyboard**. Each keyboard shows its language name
+in its own script, for example `ಕನ್ನಡ ಸುಲೇಖನೀ(India)`, `संस्कृतं सुलेखनी(India)`.
+DLLs: `SULEKHANEE_<ID>64.dll` / `SULEKHANEE_<ID>32.dll`. CLSIDs of Kannada and
+Sanskrit stay as in 0.1.x, so existing settings keep working.
+
+## D14. More languages from the reference charts (developer 2026-11-30)
+Hindi, Marathi, Konkani, Telugu, Tamil, Malayalam, Punjabi, Gujarati, Bengali, Assamese
+and Odia follow the reference keyboard charts the developer gave, transcribed
+in `input/layouts/`. Kannada and Sanskrit keep the developer's own layouts (D1-D11).
+- Same typing rule: one key gives the standalone vowel or, after a consonant, the matra.
+- `x` (unshifted) is the extension key: after a consonant it adds the nukta (where
+  the script has one); after the letters listed in the chart file it replaces them
+  (for example Malayalam ര x = റ, Tamil ந x = ன, Telugu చ x = ౘ, Devanagari ऋ x = ॠ).
+- Shift+2 = ₹, Shift+6 = ZWNJ, Shift+7 = ZWJ, Shift+8 = candrabindu (chart); the ASCII
+  @ ^ & * stay on AltGr+2/6/7/8.
+- ` and ' stay ASCII (the chart shows curly quotes; plain quotes match the Kannada layout).
+- Places that need a native reader's check: `docs/CHART_REVIEW.md`.
+
+## D16. MSKLC behaviour: a real keyboard layout under the text service (developer 2026-11-30)
+"Bring the behaviour of the MSKLC DLL, so the keyboard works anywhere and in future
+Windows versions." Each language now also has a keyboard layout DLL `kbdsul<id>.dll`
+(generated from the same tables, MSKLC structures, no imports), registered as
+`HKLM\SYSTEM\CurrentControlSet\Control\Keyboard Layouts\<KLID>` and set as the text
+service's substitute layout. With it:
+- every key except the vowel keys and `x` is typed by the layout, like an MSKLC keyboard:
+  works in every app, password field and sandboxed app, and screen readers hear the real
+  letter (NVDA's guess in the Start menu used the US layout and said "k" before "ಕ");
+- vowel keys give the matra in the layout (the original KLC); the text service turns them
+  into the standalone vowel where no consonant is before the caret (D11), adds the
+  avagraha (D2/D5) and handles `x` (D14);
+- where the text service is off, the layout alone still types (vowel keys = matra).
+KLIDs a501044b ... a50d0448, Layout Ids 0a51 ... 0a5d (tools/languages.py); never change.
+
+## D17. Kannada keys from the developer's chart (2026-11-30)
+Chart: vowels a A i I u U R e E Y o O V; consonants as before; f = ottakshara (joining
+virama), F = visible halant, M = ಂ, H = ಃ, z = ಞ, Z = ಙ. Changes:
+
+| Key | Before | Now |
+|-----|--------|-----|
+| Shift+F | ೠ / ೄ (D10) | ್ + ZWNJ (halant that does not join) |
+| Shift+Z | nukta | ಙ |
+| / | ಙ | / (and Shift = ?) |
+| ` and ~ | ZWJ+virama / virama+ZWNJ | ` and ~ (plain ASCII, as in KaGaPa Nudi) |
+| Shift+6 | & | ^ (as in KaGaPa Nudi) |
+| Shift+7 | ಽ | & (as in KaGaPa Nudi; avagraha comes from `a` after ಎ ಏ ಒ ಓ, D5) |
+| AltGr+F / Shift+AltGr+F | ೡ / ೣ | ೠ / ೄ (provisional) |
+| AltGr+X / Shift+AltGr+X | - | ೡ / ೣ (provisional) |
+| AltGr+Z | - | nukta (provisional) |
+
+The letters for ` ~ Shift+6 Shift+7 come from KaGaPa's Nudi layout (Nudi.keylayout in
+Nudi_Mac_OS.zip from kagapa.in, read 2026-11-30): there ` ~ are ASCII, Shift+6 = ^,
+Shift+7 = &.
+
+## D18. No "US" under the language, no matra from the layout (2026-12-01)
+Developer's report: Alt+Shift sometimes gave "Kannada US"; a vowel at the start of a
+word sometimes came out as the matra (ಏಕ typed as ೇಕ). MSKLC keyboards never do this.
+Causes found:
+- The sign-in screen uses `HKU\.DEFAULT\Keyboard Layout`, where Windows maps a language
+  that has only a text service to US (`0000044b = 00000409`). The layouts it loads stay
+  loaded after sign-in, so the session had both FA51044B (Sulekhanee) and 0409044B (US)
+  for Kannada. The installer now writes the Sulekhanee KLID there too (and restores US
+  on removal). Takes effect at the next sign-in.
+- The layout types the matra for a vowel key (D16). Whenever the text service let a vowel
+  key through - edit session refused by a busy app, writing failed, a window without a
+  usable TSF context - the layout's matra appeared. Now, while our layout is active, the
+  text service never lets a vowel key or `x` through: if TSF cannot write, it decides
+  from the Edit/RichEdit text or its memory and posts the character as WM_CHAR.
+  Fields where TSF disables the keyboard (TSF's own flag) still get the layout alone.
+- Live test (2026-12-01, plain window that only receives WM_CHAR): TSF does not call the
+  key sink's OnKeyDown for keys our layout types, so the text service never remembered a
+  consonant and gave ಕಎ for k e. Those keys are now recorded in the message hook (every
+  key-down passes there exactly once). Edit, RichEdit, plain window and WPF all pass.
+
+## D22. The base layout stays Windows' placeholder (2026-12-01; replaces the base-layout parts of D16 and D18)
+Developer's report: in Notepad, Ctrl+Shift shows two Kannada keyboards - "ಕನ್ನಡ ಸುಲೇಖನೀ(India)"
+and one named in English; Alt+Shift often picks the English one, which types only matras.
+Found (TSF profile list, tool in the session scratchpad): the English one is the HKL
+FA51044B as a keyboard of its own ("enabled"), because `HKCU\Keyboard Layout\Substitutes`
+mapped 0000044b to a501044b (D16). With Windows' own value 00000409 the placeholder HKL
+0409044B is loaded but not enabled, so it is not listed. TSF knows FA51044B as the text
+service's substitute layout either way (GetSubstituteKeyboardLayout), so the text service
+still runs on the Sulekhanee layout.
+Now: nothing writes a Sulekhanee KLID into Substitutes (HKCU or the sign-in screen's
+HKU\.DEFAULT); installer, langlist.ps1 and Settings set such an entry back to 00000409.
+Takes effect at the next sign-in.
+
+## D28. No AltGr or Ctrl letters at all; more letters on Caps Lock (developer 2026-12-02)
+"Move those (Kannada and Sanskrit AltGr letters). You can also refer to the Unicode charts
+to add extra letters on the Caps Lock layer." Done in `tools/capslayer.py` for every keyboard
+after its table is read:
+- AltGr / Ctrl letters move to the Caps Lock row of the same key (AltGr/Ctrl -> Caps Lock,
+  with Shift -> Caps Lock+Shift) where free, else to the next free Caps Lock place; a vowel
+  with its matra on the two AltGr levels becomes one Caps Lock vowel (matra rule). Letters
+  already on the keyboard (Sanskrit ऱ ऴ ड़ . >) only lose their AltGr place. Sanskrit's
+  Ctrl+J ज्ञ and Ctrl+Shift+K क्ष are moved too (Ctrl+letter is a program shortcut).
+- Letters of the script's Unicode block that no key types are added on free Caps Lock
+  places, on the key of the first letter of their Unicode name (ॻ GGA -> g); a missing
+  vowel with its missing sign becomes a Caps Lock vowel. Precomposed nukta letters are not
+  added (consonant + nukta key). The avagraha is not added where `a` types it (D5).
+- The developer's own Caps Lock rows (Sanskrit KLC) stay as they are.
+- Every move: `generated/caps_layer_report.txt`; every key: `docs/KEYBOARDS.html`.
+- A ligature (several characters, e.g. ಕ್ಷ) on the Caps Lock row is typed by the text
+  service; the layout DLL alone cannot hold it there.
+
+## D27. Caps Lock layer instead of AltGr; Hindi < > (developer 2026-12-02)
+"Rarely used letters go to the Caps Lock layer; no AltGr - it can clash with other
+applications." For the eleven chart keyboards:
+- Hindi, Marathi, Konkani: Shift+, = <, Shift+. = > (the reference chart had ऎ ऒ there).
+  ऎ ऒ are Caps Lock+e / Caps Lock+o, with the vowel rule (ॆ ॊ after a consonant).
+- With Caps Lock on: `.` = full stop and Shift+. = ॥ (where `.` is the danda), `/` = /
+  (Devanagari), Shift+2/6/7/8 = @ ^ & * (were AltGr+2/6/7/8 since D14).
+- All other keys type the same with Caps Lock on. Engine: VowelDef shift 2 / 3 = vowel on
+  the Caps Lock row (SGCap); a Caps Lock row that repeats the normal letter keeps the vowel
+  rule.
+- Kannada and Sanskrit keep their own AltGr letters (the developer's KLC layouts).
+- The reference material's name is not used in the project: the chart files moved to
+  `input/layouts/` (developer 2026-12-02).
+
+## D26. Devanagari keys like Kannada; danda on the full-stop key (developer 2026-12-02)
+- Hindi, Marathi, Konkani (`dev.tsv`): x = ष (was Shift+X), z = ञ, / = ङ (was Shift+Z;
+  / moves to the Caps Lock layer, D27). Shift+X is the extension key, KaGaPa style as Kannada (D20): nukta
+  after a consonant and the chart's combinations (ऋ -> ॠ, ृ -> ॄ, ऍ -> ॲ); alone nothing.
+  Shift+Z is free.
+- `.` = । in the scripts that use the danda: Devanagari, Bengali/Assamese, Odia, Punjabi.
+  Full stop and ॥ on the Caps Lock layer (D27). Telugu, Tamil, Malayalam, Gujarati keep `.`.
+- Chart format: optional Caps Lock / Caps Lock+Shift columns in `[keys]`; `[settings] extension
+  Shift+X` (input/layouts/README.md). The other chart keyboards keep x as their
+  extension key (D14).
+
+## D25. Sulekhanee is the language's default keyboard (developer 2026-12-02)
+"When the language also has InScript, Alt+Shift must select Sulekhanee." Being first in
+the language list is not enough: TSF keeps a default keyboard per language
+(ITfInputProcessorProfiles::SetDefaultLanguageProfile), which Alt+Shift uses. langlist.ps1
+(installer) and Settings set it for every Sulekhanee keyboard they add, through
+installer/tsfdefault.cs. Other keyboards of the language are kept (not removed).
+
+## D24. "Installed" means the profile exists (2026-12-02)
+TSF's UnregisterProfile / UnregisterCategory leave an empty key
+`HKLM\SOFTWARE\Microsoft\CTF\TIP\{clsid}` (Category, LanguageProfile\0x....). The installer
+and Settings took that as "installed", so after removing languages the installer asked every
+time whether to remove them. Now "installed" = the profile key
+`...\LanguageProfile\0x0000<lang>\{profile}` (plus the DLL files / layout key in the
+installer); DllUnregisterServer deletes the whole TIP key; the installer deletes leftover
+keys of languages that are not installed.
+
+## D23. Windows 11 Notepad + NVDA: an NVDA setting, not a keyboard change (2026-12-01)
+Developer's report: in Notepad NVDA speaks letters with typing echo off and repeats the word
+after Space. Live test (NVDA 2026.3 log): with any text service active, NVDA treats input in
+this Notepad as IME composition - letters as new text, the word again after Space - in every
+output mode (plain, composition, WM_CHAR). Windows' own Kannada layout (no text service) is
+echoed normally. With NVDA's Input Composition option "Report changes to the composition
+string" off, the repeats stop (Notepad is then silent while typing). The alternative - our
+layout DLL loaded under the text service (D16/D19) - gives normal echo but makes Windows list
+the bare layout as a second keyboard (D22), so it is not used. Documented in the manual.
+
+## D19. A matra is typed by the layout itself (2026-12-01)
+Developer's report: in the Windows 11 Notepad NVDA behaves strangely while typing.
+Live test (NVDA log): a character the text service writes - as a composition, as plain
+TSF text or as WM_CHAR - is spoken once as text and again at the next key; posted
+WM_CHAR and Unicode keystrokes are not echoed at all. Only real keystrokes typed by the
+keyboard layout are echoed once, as with an MSKLC keyboard.
+So the text service now lets a vowel key (or the extension key) through to the layout
+whenever the layout types exactly what the rule asks for - the matra after a consonant,
+the nukta after a consonant. It still writes the standalone vowel at the start of a
+word, the avagraha and the replacements itself (there NVDA may still repeat the letter
+in Notepad). Decided in OnTestKeyDown with a read-only look at the text before the
+caret; recorded by the message hook.
+
+## D20. Kannada nukta on Shift+X, as KaGaPa (developer 2026-12-01)
+Shift+X is KaGaPa Nudi's special key ("ವಿಶೇಷ"): after a consonant it adds the nukta
+(ಜ + Shift+X = ಜ಼), after ೃ it gives ೄ (ಕೃ -> ಕೄ), alone it writes nothing. Where the
+text service is off, the layout types the nukta. ಌ and ೢ (were Shift+X, D10) moved to
+AltGr+Z and Shift+AltGr+Z (AltGr+Z held the nukta, D17). Not taken from Nudi: ಸ +
+Shift+X = ಽ (avagraha comes from `a`, D5).
+
+## D21. Edit layout (first called "My keys"): users change keys without a rebuild (developer 2026-12-01; renamed 2026-12-02)
+"Users must be able to put the letters they want on any key, without Claude."
+Sulekhanee Settings has an **Edit layout** editor (standard controls): language, key (every
+letter, digit and punctuation key, plain / Shift / AltGr / Shift+AltGr), what it normally
+types, the new letters (literal or U+XXXX), and for a vowel the matra after a consonant.
+It writes `%APPDATA%\Sulekhanee\keys_<ID>.txt` (UTF-8, one `key = letters` line per key,
+format in `src/engine/customkeys.h`); the text service reads it when it starts and when a
+window gets the focus (only if the file changed). My keys win over the layout's table;
+a vowel follows the matra rule (D11). Ctrl and Alt shortcuts are never changed.
+Limit: a changed key is written by the text service (not by the layout DLL), so in the
+Windows 11 Notepad NVDA may repeat it (D19); where the text service is off (password
+fields) the normal key is typed. Developers still change the shipped layout in the KLC /
+chart files (docs/BUILD.md).
+
+## D15. Licence and publisher (developer 2026-11-30)
+GPL-3.0-or-later. Copyright and installer publisher: Computer Access group.
+
+## D9. Sanskrit Shift+E / Shift+O (developer 2026-11-26)
+Shift+E = ऎ alone, ॆ after a consonant; Shift+O = ऒ alone, ॊ after a consonant
+(ऐ ै and औ ौ are on Shift+Y and Shift+V). AltGr+`,` (old ऎ) is now empty.
+
+## D7. Space key
+Space is not handled by the keyboard: the application receives the real Space key,
+so screen readers announce it and "speak typed words" works.
+
+## Note on Sanskrit
+- Sanskrit has no short e or o. The Devanagari e and o (ए, ओ) are long, so Sanskrit typing uses only the long forms.

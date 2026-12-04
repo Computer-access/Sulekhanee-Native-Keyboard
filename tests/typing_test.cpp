@@ -1,0 +1,311 @@
+// Live typing test for an INSTALLED (registered) Sulekhani profile.
+// Opens a window with an edit control, activates the profile for this process
+// only, types key sequences with SendInput, and checks the edit text.
+//   typing_test.exe kn|sa [rich]
+// Needs an interactive desktop; the test window takes the foreground, and the
+// test stops at once if it loses the foreground (it never types elsewhere).
+#include <windows.h>
+#include <msctf.h>
+
+#include <algorithm>
+#include <cstdio>
+#include <string>
+#include <vector>
+
+#ifndef TF_IPPMF_FORPROCESS
+#define TF_IPPMF_FORPROCESS 0x10000000
+#endif
+#ifndef TF_IPPMF_DONTCARECURRENTINPUTLANGUAGE
+#define TF_IPPMF_DONTCARECURRENTINPUTLANGUAGE 0x00000004
+#endif
+
+namespace {
+
+struct Product {
+    LANGID lang;
+    CLSID clsid;
+    GUID profile;
+};
+
+const Product kKn = {0x044B,
+                     {0xC6DFA4E9, 0x8238, 0x4725, {0xA2, 0xC9, 0x8C, 0x76, 0x98, 0x1E, 0xDB, 0xB7}},
+                     {0x39EF67C7, 0x62E2, 0x445D, {0x80, 0x1D, 0xAA, 0xA7, 0x4C, 0x6C, 0x7D, 0x2E}}};
+const Product kSa = {0x044F,
+                     {0x321F08CD, 0x7B06, 0x4D4A, {0xB1, 0xC9, 0xB0, 0xA2, 0xD5, 0xA8, 0x60, 0x09}},
+                     {0xEF500F14, 0x252D, 0x46B6, {0xBD, 0x33, 0x83, 0xDC, 0xE1, 0x26, 0x0A, 0x13}}};
+
+HWND g_edit = nullptr;
+bool g_plain = false;      // "plain": a window that only receives WM_CHAR (no Edit control)
+std::wstring g_plainText;  // what the plain window received
+HWND g_main = nullptr;
+int g_keyDelay = 60;  // ms after each key (RichEdit needs more)
+int g_fail = 0;
+
+void Pump(int ms) {
+    DWORD end = GetTickCount() + ms;
+    MSG m;
+    while ((LONG)(end - GetTickCount()) > 0) {
+        while (PeekMessageW(&m, nullptr, 0, 0, PM_REMOVE)) {
+            TranslateMessage(&m);
+            DispatchMessageW(&m);
+        }
+        Sleep(5);
+    }
+}
+
+void RequireForeground() {
+    if (GetForegroundWindow() != g_main) {
+        std::printf("ABORT: test window lost the foreground\n");
+        ExitProcess(3);
+    }
+}
+
+// One step: a key (virtual key + shift) or a mouse click.
+struct Step {
+    enum Kind { Key, Click } kind;
+    WORD vk;
+    bool shift;
+};
+
+Step K(char c) {
+    bool shift = c >= 'A' && c <= 'Z';
+    char up = (c >= 'a' && c <= 'z') ? char(c - 32) : c;
+    WORD vk = (up == ' ') ? VK_SPACE : (up == ';') ? VK_OEM_1 : (WORD)up;
+    return {Step::Key, vk, shift};
+}
+
+// Keys: letters as typed (capital = Shift), ' ' space, ';' semicolon,
+// '|' mouse click, '<' Backspace, '>' Right arrow, '\n' Enter.
+std::vector<Step> Keys(const char* s) {
+    std::vector<Step> v;
+    for (; *s; ++s) {
+        if (*s == '|') v.push_back({Step::Click, 0, false});
+        else if (*s == '<') v.push_back({Step::Key, VK_BACK, false});
+        else if (*s == '>') v.push_back({Step::Key, VK_RIGHT, false});
+        else if (*s == '\n') v.push_back({Step::Key, VK_RETURN, false});
+        else if (*s == '&') v.push_back({Step::Key, '7', true});  // Shift+7
+        else v.push_back(K(*s));
+    }
+    return v;
+}
+
+void SendKey(WORD vk, bool shift) {
+    RequireForeground();  // never type into another window
+    std::vector<INPUT> in;
+    auto add = [&](WORD v, bool up) {
+        INPUT i = {};
+        i.type = INPUT_KEYBOARD;
+        i.ki.wVk = v;
+        i.ki.wScan = (WORD)MapVirtualKeyW(v, MAPVK_VK_TO_VSC);
+        i.ki.dwFlags = up ? KEYEVENTF_KEYUP : 0;
+        if (v >= VK_PRIOR && v <= VK_DOWN) i.ki.dwFlags |= KEYEVENTF_EXTENDEDKEY;
+        in.push_back(i);
+    };
+    if (shift) add(VK_LSHIFT, false);
+    add(vk, false);
+    add(vk, true);
+    if (shift) add(VK_LSHIFT, true);
+    SendInput((UINT)in.size(), in.data(), sizeof(INPUT));
+    Pump(g_keyDelay);
+}
+
+// A real left click to the right of the text: the caret lands at the end.
+void Click() {
+    RequireForeground();
+    Pump(GetDoubleClickTime() + 100);  // two clicks must not become a double-click
+    POINT old;
+    GetCursorPos(&old);
+    POINT pt = {400, 10};
+    ClientToScreen(g_edit, &pt);
+    SetCursorPos(pt.x, pt.y);
+    INPUT in[2] = {};
+    in[0].type = in[1].type = INPUT_MOUSE;
+    in[0].mi.dwFlags = MOUSEEVENTF_LEFTDOWN;
+    in[1].mi.dwFlags = MOUSEEVENTF_LEFTUP;
+    SendInput(2, in, sizeof(INPUT));
+    Pump(100);
+    SetCursorPos(old.x, old.y);
+}
+
+std::wstring EditText() {
+    if (g_plain) return g_plainText;
+    int n = GetWindowTextLengthW(g_edit);
+    std::wstring s(n, L'\0');
+    GetWindowTextW(g_edit, &s[0], n + 1);
+    return s;
+}
+
+std::string Hex(const std::wstring& s) {
+    std::string out;
+    char b[8];
+    for (wchar_t c : s) {
+        std::snprintf(b, sizeof b, "%04X ", (unsigned)c);
+        out += b;
+    }
+    return out;
+}
+
+void Run(const char* name, const std::vector<Step>& steps, const std::wstring& want) {
+    SetWindowTextW(g_edit, L"");
+    g_plainText.clear();
+    SetForegroundWindow(g_main);
+    SetFocus(g_edit);
+    Pump(100);
+    std::vector<Step> all;
+    all.push_back({Step::Click, 0, false});  // start like a user: click into the box
+    all.insert(all.end(), steps.begin(), steps.end());
+    for (const Step& s : all) {
+        if (s.kind == Step::Key) SendKey(s.vk, s.shift);
+        else Click();
+    }
+    Pump(150 + g_keyDelay * 2);
+    std::wstring got = EditText();
+    // RichEdit ends lines with \r, Edit with \r\n
+    auto noLf = [](std::wstring s) {
+        s.erase(std::remove(s.begin(), s.end(), L'\n'), s.end());
+        return s;
+    };
+    if (noLf(got) == noLf(want)) {
+        std::printf("ok   %s\n", name);
+    } else {
+        ++g_fail;
+        std::printf("FAIL %s\n  got:  %s\n  want: %s\n", name, Hex(got).c_str(), Hex(want).c_str());
+    }
+}
+
+// The plain window: keeps the characters it receives (Backspace removes one).
+LRESULT CALLBACK PlainProc(HWND h, UINT m, WPARAM w, LPARAM l) {
+    if (m == WM_CHAR) {
+        if (w == 8) {
+            if (!g_plainText.empty()) g_plainText.pop_back();
+        } else if (w == 13) {
+            g_plainText += L"\r\n";
+        } else {
+            g_plainText += (wchar_t)w;
+        }
+        return 0;
+    }
+    if (m == WM_LBUTTONDOWN) SetFocus(h);
+    return DefWindowProcW(h, m, w, l);
+}
+
+LRESULT CALLBACK WndProc(HWND h, UINT m, WPARAM w, LPARAM l) {
+    if (m == WM_SIZE && g_edit) MoveWindow(g_edit, 0, 0, LOWORD(l), HIWORD(l), TRUE);
+    if (m == WM_DESTROY) PostQuitMessage(0);
+    return DefWindowProcW(h, m, w, l);
+}
+
+void SanskritTests() {
+    Run("ka e", Keys("ke"), L"के");
+    Run("ka i", Keys("ki"), L"कि");
+    Run("i alone", Keys("i"), L"इ");
+    Run("ka space i", Keys("k i"), L"क इ");
+    if (!g_plain) Run("ka click i", Keys("k|i"), L"कि");  // D11: consonant before caret
+    Run("ka ka e", Keys("kke"), L"कके");
+    Run("ka a i", Keys("kai"), L"कइ");
+    Run("e a avagraha", Keys("ea"), L"एऽ");
+    Run("ka E", Keys("kE"), L"कॆ");  // D9: short e
+    Run("ka e bksp o", Keys("ke<o"), L"को");
+    Run("ka bksp i", Keys("k<i"), L"इ");
+    if (!g_plain) Run("ka arrow i", Keys("k>i"), L"कि");  // D11 (needs readable text)
+    Run("word kamala", Keys("kmlA"), L"कमला");
+    Run("ka ki ku", Keys("ka ki ku"), L"क कि कु");
+    Run("ka enter i", Keys("k\ni"), L"क\r\nइ");
+    Run("ka Y", Keys("kY"), L"कै");
+    Run("ka V", Keys("kV"), L"कौ");
+    Run("ka ; i", Keys("k;i"), L"क;इ");
+    Run("ka e bksp bksp i", Keys("ke<<i"), L"इ");
+    Run("space twice", Keys("k  i"), L"क  इ");
+}
+
+void KannadaTests() {
+    Run("E ka = word start (D18)", Keys("Ek"), L"ಏಕ");
+    Run("ka space E ka (D18)", Keys("k Ek"), L"ಕ ಏಕ");
+    Run("ka e", Keys("ke"), L"ಕೆ");
+    Run("ka i", Keys("ki"), L"ಕಿ");
+    Run("i alone", Keys("i"), L"ಇ");
+    Run("ka space i", Keys("k i"), L"ಕ ಇ");
+    if (!g_plain) Run("ka click i", Keys("k|i"), L"ಕಿ");  // D11: consonant before caret
+    Run("ka ka e", Keys("kke"), L"ಕಕೆ");
+    Run("ka a i", Keys("kai"), L"ಕಇ");
+    Run("ka e a avagraha", Keys("kea"), L"ಕೆಽ");
+    Run("ka V", Keys("kV"), L"ಕೌ");
+    Run("ka Y", Keys("kY"), L"ಕೈ");
+    Run("V alone", Keys("V"), L"ಔ");
+    Run("Y alone", Keys("Y"), L"ಐ");
+    Run("ka e bksp o", Keys("ke<o"), L"ಕೊ");
+    Run("ka bksp i", Keys("k<i"), L"ಇ");
+    if (!g_plain) Run("ka arrow i", Keys("k>i"), L"ಕಿ");  // D11 (needs readable text)
+    Run("ka enter i", Keys("k\ni"), L"ಕ\r\nಇ");
+    Run("ka ; i", Keys("k;i"), L"ಕ;ಇ");
+    Run("ja Z A = ja nga-aa (D17: Shift+Z = nga)", Keys("jZA"), L"\u0C9C\u0C99\u0CBE");
+    Run("ka F e = visible halant (D17)", Keys("kFe"), L"\u0C95\u0CCD\u200C\u0C8E");
+    Run("word kamala", Keys("kmlA"), L"ಕಮಲಾ");
+    Run("space twice", Keys("k  i"), L"ಕ  ಇ");
+}
+
+}  // namespace
+
+int main(int argc, char** argv) {
+    bool sa = argc > 1 && std::string(argv[1]) == "sa";
+    const Product& p = sa ? kSa : kKn;
+    CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
+
+    WNDCLASSW wc = {};
+    wc.lpfnWndProc = WndProc;
+    wc.hInstance = GetModuleHandleW(nullptr);
+    wc.lpszClassName = L"SulekhaniTypingTest";
+    RegisterClassW(&wc);
+    g_main = CreateWindowW(wc.lpszClassName, L"Sulekhani typing test", WS_OVERLAPPEDWINDOW | WS_VISIBLE,
+                           100, 100, 600, 200, nullptr, nullptr, wc.hInstance, nullptr);
+    // "rich" = RichEdit 5; default = classic EDIT. Both use the IMM32 path.
+    bool rich = argc > 2 && std::string(argv[2]) == "rich";
+    g_plain = argc > 2 && std::string(argv[2]) == "plain";
+    if (g_plain) {
+        WNDCLASSW pc = {};
+        pc.lpfnWndProc = PlainProc;
+        pc.hInstance = wc.hInstance;
+        pc.lpszClassName = L"SulekhaniPlain";
+        RegisterClassW(&pc);
+    }
+    if (rich) {
+        LoadLibraryW(L"msftedit.dll");
+        g_keyDelay = 400;  // RichEdit shows the text a little later
+    }
+    g_edit = CreateWindowW(g_plain ? L"SulekhaniPlain" : rich ? L"RICHEDIT50W" : L"EDIT", L"", WS_CHILD | WS_VISIBLE | ES_MULTILINE, 0, 0,
+                           600, 200, g_main, nullptr, wc.hInstance, nullptr);
+    if (rich) SendMessageW(g_edit, WM_USER + 204 /*EM_SETEDITSTYLE*/, 0x00000008 /*SES_USECTF*/, 0x00000008);
+    std::printf("control: %s\n", g_plain ? "plain window (WM_CHAR only)" : rich ? "RichEdit" : "Edit");
+    SendMessageW(g_edit, WM_SETFONT, (WPARAM)GetStockObject(DEFAULT_GUI_FONT), TRUE);
+    SetForegroundWindow(g_main);
+    SetFocus(g_edit);
+    Pump(300);
+
+    ITfInputProcessorProfileMgr* pm = nullptr;
+    HRESULT hr = CoCreateInstance(CLSID_TF_InputProcessorProfiles, nullptr, CLSCTX_INPROC_SERVER,
+                                  IID_ITfInputProcessorProfileMgr, (void**)&pm);
+    if (SUCCEEDED(hr))
+        hr = pm->ActivateProfile(TF_PROFILETYPE_INPUTPROCESSOR, p.lang, p.clsid, p.profile, nullptr,
+                                 TF_IPPMF_FORPROCESS | TF_IPPMF_DONTCARECURRENTINPUTLANGUAGE);
+    std::printf("ActivateProfile hr=0x%08lX\n", (unsigned long)hr);
+    if (FAILED(hr)) return 2;
+    Pump(500);
+    std::printf("foreground ok: %d, layout %08lX\n", GetForegroundWindow() == g_main,
+                (unsigned long)(DWORD_PTR)GetKeyboardLayout(0));
+
+    if (argc > 3 && std::string(argv[3]) == "mykeys") {
+        // D21: run with %APPDATA%\Sulekhanee\keys_KN.txt containing "Shift+7 = ಐ / U+0CC8"
+        Run("my key Shift+7 alone = ai", Keys("&"), L"ಐ");
+        Run("my key ka Shift+7 = kai", Keys("k&"), L"ಕೈ");
+        Run("other keys unchanged", Keys("ke"), L"ಕೆ");
+    } else if (sa) {
+        SanskritTests();
+    } else {
+        KannadaTests();
+    }
+
+    pm->Release();
+    DestroyWindow(g_main);
+    std::printf(g_fail ? "%d FAILED\n" : "all passed\n", g_fail);
+    return g_fail ? 1 : 0;
+}

@@ -1,0 +1,26 @@
+// Version information of the keyboard layout DLLs (MSKLC DLLs carry one too).
+#include <winver.h>
+
+1 VERSIONINFO
+FILEVERSION 3,5,0,0
+PRODUCTVERSION 3,5,0,0
+FILEOS VOS_NT_WINDOWS32
+FILETYPE VFT_DLL
+FILESUBTYPE VFT2_DRV_KEYBOARD
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "040904B0"
+        BEGIN
+            VALUE "CompanyName", "Computer Access group"
+            VALUE "FileDescription", "Sulekhanee Native Keyboard layout"
+            VALUE "FileVersion", "3.5.0"
+            VALUE "ProductName", "Sulekhanee Native Keyboard"
+            VALUE "LegalCopyright", "GPL-3.0-or-later"
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x409, 1200
+    END
+END

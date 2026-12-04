@@ -1,0 +1,94 @@
+// Sulekhanee Settings dialog. Standard controls only, every control has a
+// label with an access key, tab order = top to bottom (screen readers).
+#include <windows.h>
+#include "resource.h"
+
+LANGUAGE LANG_ENGLISH, SUBLANG_ENGLISH_US
+
+IDD_SETTINGS DIALOGEX 0, 0, 330, 330
+STYLE DS_MODALFRAME | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMENU | DS_SHELLFONT
+CAPTION "Sulekhanee Native Keyboard Settings"
+FONT 9, "Segoe UI"
+BEGIN
+    GROUPBOX        "&Keyboards in the language list (Alt+Shift, Win+Space)", IDC_LANG_GROUP, 7, 7, 316, 112
+    AUTOCHECKBOX    "", IDC_LANG_FIRST + 0, 15, 20, 150, 10
+    AUTOCHECKBOX    "", IDC_LANG_FIRST + 1, 15, 32, 150, 10
+    AUTOCHECKBOX    "", IDC_LANG_FIRST + 2, 15, 44, 150, 10
+    AUTOCHECKBOX    "", IDC_LANG_FIRST + 3, 15, 56, 150, 10
+    AUTOCHECKBOX    "", IDC_LANG_FIRST + 4, 15, 68, 150, 10
+    AUTOCHECKBOX    "", IDC_LANG_FIRST + 5, 15, 80, 150, 10
+    AUTOCHECKBOX    "", IDC_LANG_FIRST + 6, 15, 92, 150, 10
+    AUTOCHECKBOX    "", IDC_LANG_FIRST + 7, 168, 20, 150, 10
+    AUTOCHECKBOX    "", IDC_LANG_FIRST + 8, 168, 32, 150, 10
+    AUTOCHECKBOX    "", IDC_LANG_FIRST + 9, 168, 44, 150, 10
+    AUTOCHECKBOX    "", IDC_LANG_FIRST + 10, 168, 56, 150, 10
+    AUTOCHECKBOX    "", IDC_LANG_FIRST + 11, 168, 68, 150, 10
+    AUTOCHECKBOX    "", IDC_LANG_FIRST + 12, 168, 80, 150, 10
+    LTEXT           "Languages that are not installed are dimmed.", IDC_LANG_HINT, 15, 105, 300, 10
+
+    LTEXT           "Switch &languages with:", IDC_HOTKEY_LABEL, 7, 128, 130, 10
+    COMBOBOX        IDC_HOTKEY, 140, 126, 183, 80, CBS_DROPDOWNLIST | WS_TABSTOP | WS_VSCROLL
+    LTEXT           "Switch keyboards &within a language with:", IDC_LAYOUTKEY_LABEL, 7, 146, 130, 18
+    COMBOBOX        IDC_LAYOUTKEY, 140, 144, 183, 80, CBS_DROPDOWNLIST | WS_TABSTOP | WS_VSCROLL
+
+    AUTOCHECKBOX    "Let me use a different keyboard for each app &window", IDC_PERAPP, 7, 168, 316, 10
+
+    LTEXT           "&Default keyboard:", IDC_DEFAULT_LABEL, 7, 186, 130, 10
+    COMBOBOX        IDC_DEFAULT, 140, 184, 183, 120, CBS_DROPDOWNLIST | WS_TABSTOP | WS_VSCROLL
+
+    LTEXT           "Typed text is &sent to apps as:", IDC_MODE_LABEL, 7, 206, 130, 10
+    COMBOBOX        IDC_MODE, 140, 204, 183, 80, CBS_DROPDOWNLIST | WS_TABSTOP | WS_VSCROLL
+    LTEXT           "Keep Automatic. Change it only if a screen reader does not speak typed letters in one app; the change applies to apps started afterwards.", IDC_MODE_HINT, 7, 222, 316, 28
+
+    LTEXT           "", IDC_STATUS, 7, 256, 316, 30
+    PUSHBUTTON      "&Edit layout...", IDC_MYKEYS, 7, 306, 70, 16
+    DEFPUSHBUTTON   "OK", IDOK, 109, 306, 50, 16
+    PUSHBUTTON      "Cancel", IDCANCEL, 163, 306, 50, 16
+    PUSHBUTTON      "&Apply", IDC_APPLY, 217, 306, 50, 16
+    PUSHBUTTON      "&Help", IDC_HELPBTN, 271, 306, 52, 16
+END
+
+// D21: Edit layout - change what a key types. Standard controls, labels with access keys.
+IDD_MYKEYS DIALOGEX 0, 0, 330, 252
+STYLE DS_MODALFRAME | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMENU | DS_SHELLFONT
+CAPTION "Edit layout"
+FONT 9, "Segoe UI"
+BEGIN
+    LTEXT           "&Language:", IDC_MK_LANG_LABEL, 7, 9, 90, 10
+    COMBOBOX        IDC_MK_LANG, 100, 7, 223, 120, CBS_DROPDOWNLIST | WS_TABSTOP | WS_VSCROLL
+    LTEXT           "&Key:", IDC_MK_KEY_LABEL, 7, 27, 90, 10
+    COMBOBOX        IDC_MK_KEY, 100, 25, 223, 160, CBS_DROPDOWNLIST | WS_TABSTOP | WS_VSCROLL
+    LTEXT           "&Default:", IDC_MK_NORMAL_LABEL, 7, 45, 90, 10
+    EDITTEXT        IDC_MK_NORMAL, 100, 43, 223, 13, ES_AUTOHSCROLL | ES_READONLY | WS_TABSTOP
+    AUTOCHECKBOX    "&Vowel (matra after a consonant)", IDC_MK_VOWEL, 7, 63, 316, 10
+    LTEXT           "&New letter:", IDC_MK_TEXT_LABEL, 7, 81, 90, 10
+    EDITTEXT        IDC_MK_TEXT, 100, 79, 223, 13, ES_AUTOHSCROLL | WS_TABSTOP
+    LTEXT           "&Matra:", IDC_MK_MATRA_LABEL, 7, 99, 90, 10
+    EDITTEXT        IDC_MK_MATRA, 100, 97, 223, 13, ES_AUTOHSCROLL | WS_TABSTOP
+    LTEXT           "Type a letter, or a code such as U+0CBC. Leave empty for no letter.", IDC_MK_HINT, 7, 117, 316, 20
+    PUSHBUTTON      "&Save", IDC_MK_SAVE, 7, 150, 100, 16
+    PUSHBUTTON      "&Reset key", IDC_MK_RESET, 112, 150, 100, 16
+    PUSHBUTTON      "Open &file", IDC_MK_OPENFILE, 217, 150, 106, 16
+    LTEXT           "", IDC_MK_STATUS, 7, 174, 316, 50
+    PUSHBUTTON      "Close", IDCANCEL, 273, 230, 50, 16
+END
+
+1 VERSIONINFO
+FILEVERSION 3,5,0,0
+PRODUCTVERSION 3,5,0,0
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "040904B0"
+        BEGIN
+            VALUE "CompanyName", "Computer Access group"
+            VALUE "FileDescription", "Sulekhanee Native Keyboard Settings"
+            VALUE "ProductName", "Sulekhanee Native Keyboard"
+            VALUE "LegalCopyright", "GPL-3.0-or-later"
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x409, 1200
+    END
+END

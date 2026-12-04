@@ -1,0 +1,44 @@
+# Keyboard chart - Odia (Oriya)
+# ୟ is written as ଯ + nukta (Unicode canonical form).
+# Shift+F: the chart shows a sign that is not identified; left empty (CHART_REVIEW).
+[keys]
+Q	ଟ	ଠ
+W	ଡ	ଢ
+R	ର	-
+T	ତ	ଥ
+Y	ଯ	ୟ
+P	ପ	ଫ
+S	ସ	ଶ
+D	ଦ	ଧ
+F	୍	-
+G	ଗ	ଘ
+H	ହ	ଃ
+J	ଜ	ଝ
+K	କ	ଖ
+L	ଲ	ଳ
+Z	ଞ	ଙ
+X	-	ଷ
+C	ଚ	ଛ
+V	ଵ	ୱ
+B	ବ	ଭ
+N	ନ	ଣ
+M	ମ	ଂ
+OEM_PERIOD	।	>	.	॥
+[vowels]
+A	0	ଅ
+A	1	ଆ	ା
+I	0	ଇ	ି
+I	1	ଈ	ୀ
+U	0	ଉ	ୁ
+U	1	ଊ	ୂ
+E	0	ଏ	େ
+E	1	ଐ	ୈ
+O	0	ଓ	ୋ
+O	1	ଔ	ୌ
+R	1	ଋ	ୃ
+[extension]
+ଋ	ୠ
+ୃ	ୄ
+[settings]
+nukta	଼
+candrabindu	ଁ

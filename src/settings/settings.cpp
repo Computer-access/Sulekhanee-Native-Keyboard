@@ -1,0 +1,371 @@
+// Sulekhanee Settings: language list, switching hotkeys, per-app keyboards,
+// default keyboard and the screen-reader output mode (D12).
+// Windows' language settings are changed through the documented PowerShell
+// cmdlets (International module); the hotkeys through HKCU\Keyboard Layout\Toggle.
+#include <windows.h>
+#include <commctrl.h>
+#include <shellapi.h>
+#include <wincrypt.h>
+
+#include <string>
+#include <vector>
+
+#include "mykeys.h"
+#include "resource.h"
+#include "settings_languages.h"
+
+namespace {
+
+const wchar_t kPrefsKey[] = L"Software\\Sulekhanee\\NativeKeyboard";
+
+// Hotkey registry values: 1 Alt+Shift, 2 Ctrl+Shift, 3 not assigned, 4 grave accent.
+const wchar_t* const kHotkeyNames[] = {L"Left Alt + Shift", L"Ctrl + Shift", L"Grave accent ( ` )", L"Not assigned"};
+const wchar_t* const kHotkeyValues[] = {L"1", L"2", L"4", L"3"};
+const wchar_t* const kModeNames[] = {L"Automatic (recommended)", L"Plain text (TSF)", L"Composition, as IMEs do",
+                                     L"Character messages (WM_CHAR)"};
+
+struct State {
+    bool installed[kLangCount] = {};
+    bool inList[kLangCount] = {};
+    bool perApp = false;
+    std::wstring defaultTip;  // empty = Windows decides
+    int langHotkey = 0;       // index into kHotkeyValues
+    int layoutHotkey = 1;
+    DWORD mode = 0;
+};
+
+State g_loaded;
+
+bool EqualsNoCase(const std::wstring& a, const std::wstring& b) {
+    return CompareStringOrdinal(a.c_str(), -1, b.c_str(), -1, TRUE) == CSTR_EQUAL;
+}
+
+std::wstring Base64Utf16(const std::wstring& s) {
+    const BYTE* data = reinterpret_cast<const BYTE*>(s.data());
+    DWORD len = static_cast<DWORD>(s.size() * sizeof(wchar_t)), cch = 0;
+    CryptBinaryToStringW(data, len, CRYPT_STRING_BASE64 | CRYPT_STRING_NOCRLF, nullptr, &cch);
+    std::wstring out(cch, L'\0');
+    CryptBinaryToStringW(data, len, CRYPT_STRING_BASE64 | CRYPT_STRING_NOCRLF, &out[0], &cch);
+    out.resize(cch);
+    return out;
+}
+
+// Runs a PowerShell script without a window; returns its exit code (-1 on failure).
+int RunPowerShell(const std::wstring& script, std::string* output) {
+    SECURITY_ATTRIBUTES sa = {};
+    sa.nLength = sizeof(sa);
+    sa.bInheritHandle = TRUE;
+    HANDLE rd = nullptr, wr = nullptr;
+    if (!CreatePipe(&rd, &wr, &sa, 0)) return -1;
+    SetHandleInformation(rd, HANDLE_FLAG_INHERIT, 0);
+    wchar_t sys[MAX_PATH];
+    GetSystemDirectoryW(sys, MAX_PATH);
+    std::wstring cmd = L"\"" + std::wstring(sys) +
+                       L"\\WindowsPowerShell\\v1.0\\powershell.exe\" -NoProfile -NonInteractive "
+                       L"-ExecutionPolicy Bypass -EncodedCommand " + Base64Utf16(script);
+    STARTUPINFOW si = {};
+    si.cb = sizeof(si);
+    si.dwFlags = STARTF_USESTDHANDLES;
+    si.hStdOutput = wr;
+    si.hStdError = wr;
+    PROCESS_INFORMATION pi = {};
+    BOOL ok = CreateProcessW(nullptr, &cmd[0], nullptr, nullptr, TRUE, CREATE_NO_WINDOW, nullptr, nullptr, &si, &pi);
+    CloseHandle(wr);
+    if (!ok) {
+        CloseHandle(rd);
+        return -1;
+    }
+    char buf[4096];
+    DWORD n = 0;
+    while (ReadFile(rd, buf, sizeof buf, &n, nullptr) && n) {
+        if (output) output->append(buf, n);
+    }
+    WaitForSingleObject(pi.hProcess, 60000);
+    DWORD code = 1;
+    GetExitCodeProcess(pi.hProcess, &code);
+    CloseHandle(pi.hProcess);
+    CloseHandle(pi.hThread);
+    CloseHandle(rd);
+    return static_cast<int>(code);
+}
+
+// The folder of this program (no trailing backslash).
+std::wstring ProgramDir() {
+    wchar_t path[MAX_PATH];
+    GetModuleFileNameW(nullptr, path, MAX_PATH);
+    std::wstring dir(path);
+    return dir.substr(0, dir.find_last_of(L'\\'));
+}
+
+std::wstring ReadString(HKEY root, const wchar_t* path, const wchar_t* name) {
+    wchar_t buf[512] = {};
+    DWORD cb = sizeof(buf), type = 0;
+    if (RegGetValueW(root, path, name, RRF_RT_REG_SZ, &type, buf, &cb) != ERROR_SUCCESS) return L"";
+    return buf;
+}
+
+int HotkeyIndex(const std::wstring& v, int fallback) {
+    for (int i = 0; i < 4; ++i)
+        if (v == kHotkeyValues[i]) return i;
+    return fallback;
+}
+
+State LoadState() {
+    State s;
+    for (int i = 0; i < kLangCount; ++i) {
+        // the profile itself: TSF's unregister leaves an empty TIP key behind.
+        // tip = "044B:{clsid}{profile}"
+        const std::wstring tip = kLangs[i].tip;
+        std::wstring key = std::wstring(L"SOFTWARE\\Microsoft\\CTF\\TIP\\") + kLangs[i].clsid +
+                           L"\\LanguageProfile\\0x0000" + tip.substr(0, 4) + L"\\" + tip.substr(5 + 38);
+        HKEY k = nullptr;
+        if (RegOpenKeyExW(HKEY_LOCAL_MACHINE, key.c_str(), 0, KEY_READ | KEY_WOW64_64KEY, &k) == ERROR_SUCCESS) {
+            s.installed[i] = true;
+            RegCloseKey(k);
+        }
+    }
+    std::string out;
+    RunPowerShell(
+        L"$l = Get-WinUserLanguageList; for ($i = 0; $i -lt $l.Count; $i++) { foreach ($t in $l[$i].InputMethodTips) "
+        L"{ 'TIP=' + $t } }; 'LEGACY=' + (Get-WinLanguageBarOption).IsLegacySwitchMode",
+        &out);
+    size_t pos = 0;
+    while (pos < out.size()) {
+        size_t end = out.find('\n', pos);
+        if (end == std::string::npos) end = out.size();
+        std::string line = out.substr(pos, end - pos);
+        while (!line.empty() && (line.back() == '\r' || line.back() == ' ')) line.pop_back();
+        pos = end + 1;
+        if (line.rfind("TIP=", 0) == 0) {
+            std::wstring tip(line.begin() + 4, line.end());
+            for (int i = 0; i < kLangCount; ++i)
+                if (EqualsNoCase(tip, kLangs[i].tip)) s.inList[i] = true;
+        } else if (line.rfind("LEGACY=", 0) == 0) {
+            s.perApp = line.substr(7) == "True";
+        }
+    }
+    s.defaultTip = ReadString(HKEY_CURRENT_USER, L"Control Panel\\International\\User Profile", L"InputMethodOverride");
+    s.langHotkey = HotkeyIndex(ReadString(HKEY_CURRENT_USER, L"Keyboard Layout\\Toggle", L"Language Hotkey"), 0);
+    s.layoutHotkey = HotkeyIndex(ReadString(HKEY_CURRENT_USER, L"Keyboard Layout\\Toggle", L"Layout Hotkey"), 1);
+    DWORD v = 0, cb = sizeof(v);
+    if (RegGetValueW(HKEY_CURRENT_USER, kPrefsKey, L"OutputMode", RRF_RT_REG_DWORD, nullptr, &v, &cb) == ERROR_SUCCESS &&
+        v <= 3)
+        s.mode = v;
+    return s;
+}
+
+void FillDialog(HWND dlg, const State& s) {
+    for (int i = 0; i < kLangCount; ++i) {
+        HWND cb = GetDlgItem(dlg, IDC_LANG_FIRST + i);
+        std::wstring text = std::wstring(kLangs[i].english) + L" - " + kLangs[i].name;
+        if (!s.installed[i]) text += L" (not installed)";
+        SetWindowTextW(cb, text.c_str());
+        EnableWindow(cb, s.installed[i]);
+        CheckDlgButton(dlg, IDC_LANG_FIRST + i, s.inList[i] ? BST_CHECKED : BST_UNCHECKED);
+    }
+    for (int id : {IDC_HOTKEY, IDC_LAYOUTKEY}) {
+        HWND c = GetDlgItem(dlg, id);
+        SendMessageW(c, CB_RESETCONTENT, 0, 0);
+        for (const wchar_t* n : kHotkeyNames) SendMessageW(c, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(n));
+    }
+    SendDlgItemMessageW(dlg, IDC_HOTKEY, CB_SETCURSEL, s.langHotkey, 0);
+    SendDlgItemMessageW(dlg, IDC_LAYOUTKEY, CB_SETCURSEL, s.layoutHotkey, 0);
+    CheckDlgButton(dlg, IDC_PERAPP, s.perApp ? BST_CHECKED : BST_UNCHECKED);
+
+    HWND def = GetDlgItem(dlg, IDC_DEFAULT);
+    SendMessageW(def, CB_RESETCONTENT, 0, 0);
+    SendMessageW(def, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(L"Windows decides (first in the list)"));
+    SendMessageW(def, CB_SETITEMDATA, 0, static_cast<LPARAM>(-1));
+    int sel = 0;
+    for (int i = 0; i < kLangCount; ++i) {
+        if (!s.installed[i]) continue;
+        std::wstring text = std::wstring(kLangs[i].english) + L" - " + kLangs[i].name;
+        LRESULT idx = SendMessageW(def, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(text.c_str()));
+        SendMessageW(def, CB_SETITEMDATA, idx, i);
+        if (EqualsNoCase(s.defaultTip, kLangs[i].tip)) sel = static_cast<int>(idx);
+    }
+    SendMessageW(def, CB_SETCURSEL, sel, 0);
+
+    HWND mode = GetDlgItem(dlg, IDC_MODE);
+    SendMessageW(mode, CB_RESETCONTENT, 0, 0);
+    for (const wchar_t* n : kModeNames) SendMessageW(mode, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(n));
+    SendMessageW(mode, CB_SETCURSEL, s.mode, 0);
+}
+
+State ReadDialog(HWND dlg) {
+    State s = g_loaded;
+    for (int i = 0; i < kLangCount; ++i)
+        s.inList[i] = s.installed[i] && IsDlgButtonChecked(dlg, IDC_LANG_FIRST + i) == BST_CHECKED;
+    s.langHotkey = static_cast<int>(SendDlgItemMessageW(dlg, IDC_HOTKEY, CB_GETCURSEL, 0, 0));
+    s.layoutHotkey = static_cast<int>(SendDlgItemMessageW(dlg, IDC_LAYOUTKEY, CB_GETCURSEL, 0, 0));
+    s.perApp = IsDlgButtonChecked(dlg, IDC_PERAPP) == BST_CHECKED;
+    LRESULT d = SendDlgItemMessageW(dlg, IDC_DEFAULT, CB_GETCURSEL, 0, 0);
+    LRESULT li = SendDlgItemMessageW(dlg, IDC_DEFAULT, CB_GETITEMDATA, d, 0);
+    s.defaultTip = (li >= 0 && li < kLangCount) ? kLangs[li].tip : L"";
+    s.mode = static_cast<DWORD>(SendDlgItemMessageW(dlg, IDC_MODE, CB_GETCURSEL, 0, 0));
+    return s;
+}
+
+// Returns an error message, or empty on success.
+std::wstring Apply(HWND dlg, const State& s) {
+    if (s.langHotkey == s.layoutHotkey && s.langHotkey != 3)
+        return L"The two switching keys must be different.";
+
+    // Screen-reader output mode (read by the keyboard when an app starts using it)
+    HKEY k = nullptr;
+    if (RegCreateKeyExW(HKEY_CURRENT_USER, kPrefsKey, 0, nullptr, 0, KEY_WRITE, nullptr, &k, nullptr) == ERROR_SUCCESS) {
+        RegSetValueExW(k, L"OutputMode", 0, REG_DWORD, reinterpret_cast<const BYTE*>(&s.mode), sizeof(s.mode));
+        RegCloseKey(k);
+    }
+
+    // Switching hotkeys
+    if (s.langHotkey != g_loaded.langHotkey || s.layoutHotkey != g_loaded.layoutHotkey) {
+        if (RegCreateKeyExW(HKEY_CURRENT_USER, L"Keyboard Layout\\Toggle", 0, nullptr, 0, KEY_WRITE, nullptr, &k,
+                            nullptr) == ERROR_SUCCESS) {
+            auto set = [&](const wchar_t* name, const wchar_t* v) {
+                RegSetValueExW(k, name, 0, REG_SZ, reinterpret_cast<const BYTE*>(v),
+                               static_cast<DWORD>((lstrlenW(v) + 1) * sizeof(wchar_t)));
+            };
+            set(L"Language Hotkey", kHotkeyValues[s.langHotkey]);
+            set(L"Hotkey", kHotkeyValues[s.langHotkey]);
+            set(L"Layout Hotkey", kHotkeyValues[s.layoutHotkey]);
+            RegCloseKey(k);
+            SystemParametersInfoW(SPI_SETLANGTOGGLE, 0, nullptr, SPIF_SENDCHANGE);
+        }
+    }
+
+    // Language list, per-app switching and default keyboard (one PowerShell run)
+    std::wstring ps = L"$ErrorActionPreference = 'Stop'\n";
+    bool listChanged = false;
+    for (int i = 0; i < kLangCount; ++i) {
+        if (!s.installed[i] || s.inList[i] == g_loaded.inList[i]) continue;
+        listChanged = true;
+        std::wstring base = kLangs[i].tag;
+        base = base.substr(0, base.find(L'-'));
+        ps += std::wstring(L"$todo += ,@('") + (s.inList[i] ? L"add" : L"remove") + L"','" + kLangs[i].tag + L"','" +
+              base + L"','" + kLangs[i].tip + L"','" + kLangs[i].klid + L"')\n";
+    }
+    if (listChanged) {
+        ps += L"$list = Get-WinUserLanguageList\n"
+              L"foreach ($t in $todo) {\n"
+              L"  $i = -1; for ($j = 0; $j -lt $list.Count; $j++) { $g = $list[$j].LanguageTag;"
+              L" if ($g -eq $t[2] -or $g.StartsWith($t[2] + '-')) { $i = $j; break } }\n"
+              L"  if ($t[0] -eq 'add') {\n"
+              L"    if ($i -lt 0) { $list.Add($t[1]); for ($j = 0; $j -lt $list.Count; $j++) { $g = $list[$j].LanguageTag;"
+              L" if ($g -eq $t[2] -or $g.StartsWith($t[2] + '-')) { $i = $j } }; $list[$i].InputMethodTips.Clear() }\n"
+              L"    if (-not $list[$i].InputMethodTips.Contains($t[3])) { $list[$i].InputMethodTips.Insert(0, $t[3]) }\n"
+              L"  } elseif ($i -ge 0) {\n"
+              L"    [void]$list[$i].InputMethodTips.Remove($t[3])\n"
+              L"    if ($list[$i].InputMethodTips.Count -eq 0) { $list.RemoveAt($i) }\n"
+              L"  }\n"
+              L"}\n"
+              L"Set-WinUserLanguageList $list -Force -WarningAction SilentlyContinue\n"
+              // D22: the base layout stays Windows' placeholder (00000409); 2.5 set the
+              // Sulekhanee layout there, which made Windows list it as a second keyboard
+              L"$sk = 'HKCU:\\Keyboard Layout\\Substitutes'\n"
+              L"if (Test-Path $sk) { foreach ($t in $todo) {\n"
+              L"  $n = ('0000' + $t[3].Substring(0, 4)).ToLower()\n"
+              L"  if ((Get-ItemProperty $sk -Name $n -ErrorAction SilentlyContinue).$n -eq $t[4]) {"
+              L" Set-ItemProperty $sk -Name $n -Value '00000409' }\n"
+              L"} }\n";
+        // D25: an added Sulekhanee keyboard becomes its language's default (Alt+Shift),
+        // also when the language already has another keyboard (InScript...)
+        ps += L"$cs = '" + ProgramDir() + L"\\tsfdefault.cs'\n"
+              L"if (Test-Path $cs) { try { Add-Type -Path $cs\n"
+              L"  foreach ($t in $todo) { if ($t[0] -eq 'add' -and $t[3] -match "
+              L"'^([0-9A-Fa-f]{4}):(\\{[0-9A-Fa-f-]{36}\\})(\\{[0-9A-Fa-f-]{36}\\})$') {\n"
+              L"    [void][Sulekhanee.TsfDefault]::Set([Convert]::ToUInt16($Matches[1], 16), [Guid]$Matches[2], [Guid]$Matches[3]) } }\n"
+              L"} catch { } }\n";
+    }
+    if (s.perApp != g_loaded.perApp)
+        ps += std::wstring(L"$o = Get-WinLanguageBarOption; Set-WinLanguageBarOption -UseLegacySwitchMode:$") +
+              (s.perApp ? L"true" : L"false") + L" -UseLegacyLanguageBar:$o.IsLegacyLanguageBar\n";
+    if (!EqualsNoCase(s.defaultTip, g_loaded.defaultTip)) {
+        if (s.defaultTip.empty())
+            ps += L"Remove-ItemProperty 'HKCU:\\Control Panel\\International\\User Profile' -Name InputMethodOverride"
+                  L" -ErrorAction SilentlyContinue\n";
+        else
+            ps += L"Set-WinDefaultInputMethodOverride -InputTip '" + s.defaultTip + L"'\n";
+    }
+    if (listChanged || s.perApp != g_loaded.perApp || !EqualsNoCase(s.defaultTip, g_loaded.defaultTip)) {
+        SetDlgItemTextW(dlg, IDC_STATUS, L"Saving language settings...");
+        std::string out;
+        if (RunPowerShell(ps, &out) != 0) {
+            std::wstring w(out.begin(), out.end());
+            return L"Windows did not accept the language settings:\n" + w.substr(0, 400);
+        }
+    }
+    return L"";
+}
+
+void OpenHelp(HWND dlg) {
+    wchar_t path[MAX_PATH];
+    GetModuleFileNameW(nullptr, path, MAX_PATH);
+    std::wstring dir(path);
+    dir = dir.substr(0, dir.find_last_of(L'\\'));
+    std::wstring manual = dir + L"\\USER_MANUAL.html";
+    if (reinterpret_cast<INT_PTR>(ShellExecuteW(dlg, L"open", manual.c_str(), nullptr, nullptr, SW_SHOWNORMAL)) <= 32)
+        MessageBoxW(dlg, L"The user manual (USER_MANUAL.html) was not found next to this program.",
+                    L"Sulekhanee Settings", MB_ICONINFORMATION);
+}
+
+bool Save(HWND dlg) {
+    State s = ReadDialog(dlg);
+    HCURSOR old = SetCursor(LoadCursor(nullptr, IDC_WAIT));
+    std::wstring err = Apply(dlg, s);
+    SetCursor(old);
+    if (!err.empty()) {
+        SetDlgItemTextW(dlg, IDC_STATUS, L"");
+        MessageBoxW(dlg, err.c_str(), L"Sulekhanee Settings", MB_ICONWARNING);
+        return false;
+    }
+    g_loaded = s;
+    SetDlgItemTextW(dlg, IDC_STATUS, L"Saved. Apps that are already open use the new output mode after a restart.");
+    return true;
+}
+
+INT_PTR CALLBACK DlgProc(HWND dlg, UINT msg, WPARAM wp, LPARAM) {
+    switch (msg) {
+    case WM_INITDIALOG: {
+        std::wstring title = L"Sulekhanee Native Keyboard Settings ";
+        title += kVersion;
+        SetWindowTextW(dlg, title.c_str());
+        SetDlgItemTextW(dlg, IDC_STATUS, L"Reading the current settings...");
+        g_loaded = LoadState();
+        FillDialog(dlg, g_loaded);
+        SetDlgItemTextW(dlg, IDC_STATUS, L"");
+        return TRUE;
+    }
+    case WM_COMMAND:
+        switch (LOWORD(wp)) {
+        case IDOK:
+            if (Save(dlg)) EndDialog(dlg, IDOK);
+            return TRUE;
+        case IDC_APPLY:
+            if (Save(dlg)) MessageBoxW(dlg, L"Settings saved.", L"Sulekhanee Settings", MB_ICONINFORMATION);
+            return TRUE;
+        case IDC_HELPBTN:
+            OpenHelp(dlg);
+            return TRUE;
+        case IDC_MYKEYS:
+            ShowMyKeys(dlg, g_loaded.installed);  // D21
+            return TRUE;
+        case IDCANCEL:
+            EndDialog(dlg, IDCANCEL);
+            return TRUE;
+        }
+        break;
+    }
+    return FALSE;
+}
+
+}  // namespace
+
+int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
+    INITCOMMONCONTROLSEX icc = {};
+    icc.dwSize = sizeof(icc);
+    icc.dwICC = ICC_STANDARD_CLASSES;
+    InitCommonControlsEx(&icc);
+    DialogBoxParamW(inst, MAKEINTRESOURCEW(IDD_SETTINGS), nullptr, DlgProc, 0);
+    return 0;
+}

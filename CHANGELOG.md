@@ -1,0 +1,141 @@
+# Changelog
+
+All notable changes to Sulekhanee Native Keyboard. Decisions D1-D27 are in
+[docs/DECISIONS.md](docs/DECISIONS.md).
+
+## 3.5.0 - 2026-12-02
+### Changed
+- No keyboard uses AltGr or Ctrl for letters any more (they clash with shortcuts of other
+  programs, D28). Kannada and Sanskrit: the AltGr and Ctrl letters moved to the Caps Lock
+  layer of the same key where it was free (for example Kannada Caps Lock+r ಱ, Caps Lock+k
+  ಕ್ಷ, Caps Lock+. । and Caps Lock+Shift+. ॥; Sanskrit Caps Lock+Shift+j ज्ञ). A vowel with
+  its matra (ೠ/ೄ, ೡ/ೣ, ಌ/ೢ, ॡ/ॣ) is one Caps Lock vowel: the vowel alone, the matra after
+  a consonant.
+### Added
+- Rare letters from the Unicode charts that no key typed yet are on free Caps Lock places
+  of every keyboard, on the key of the first letter of their Unicode name (for example
+  Hindi Caps Lock+g ॻ, Caps Lock+z ॹ; Malayalam chillu letters; Kannada ೜ ಄). The key page
+  (KEYBOARDS.html) lists them; `generated/caps_layer_report.txt` lists every move.
+
+## 3.0.0 - 2026-12-02
+### Changed
+- Sulekhanee Settings: **My keys** is now called **Edit layout**, with shorter, plainer wording.
+- Hindi, Marathi, Konkani (D26): x = ष, z = ञ, / = ङ; the nukta key is Shift+X (as in
+  Kannada). `.` types the danda । in Hindi, Marathi, Konkani, Bengali, Assamese, Odia and
+  Punjabi. Shift+, and Shift+. type < and > in Hindi, Marathi, Konkani.
+- Caps Lock layer for rarely used characters (D27), instead of AltGr: full stop and ॥
+  on the `.` key, / on the `/` key, ऎ ऒ on e and o (Hindi, Marathi, Konkani), @ ^ & * on
+  Shift+2/6/7/8. The eleven chart keyboards no longer use AltGr.
+- The chart files are in `input/layouts/`; the reference material's name is no longer
+  used in the project.
+- docs/BUILD.md explains which file to change for each keyboard before a build.
+### Fixed
+- When a language already had another keyboard (for example Windows' Kannada InScript),
+  Alt+Shift could still pick that one. Installing (and adding a keyboard in Sulekhanee
+  Settings) now makes Sulekhanee the language's default keyboard in Windows (D25). The
+  other keyboard stays available with Ctrl+Shift or Win+Space.
+- The installer asked every time whether to remove keyboards that were not installed any
+  more. Removing a keyboard left an empty registry key (TSF), and the installer and
+  Sulekhanee Settings counted that as installed. They now check the keyboard itself, the
+  key is removed together with the keyboard, and old empty keys are cleaned up.
+
+## 2.6.0 - 2026-12-01
+### Added
+- **My keys** (D21) in Sulekhanee Settings: change what any key types (also vowels with
+  their matra), per language, without rebuilding. Saved in a small text file that can be
+  copied to another computer.
+### Fixed
+- Ctrl+Shift listed two keyboards for a language (for example Kannada): "ಕನ್ನಡ ಸುಲೇಖನೀ(India)"
+  and one with an English name that typed only matras, which Alt+Shift often chose (D22).
+  It was the bare keyboard layout, listed because 2.5.0 set it as the language's base
+  layout. The base layout stays as Windows sets it; installing 2.6.0 repairs it for every
+  language. Sign out once afterwards.
+- A vowel at the start of a word could come out as the matra when an app refused the
+  text service's edit or had no usable text context (D18).
+- In windows that are not Edit/RichEdit controls a vowel after a consonant came out as
+  the standalone vowel (ಕಎ instead of ಕೆ): the letters typed by the layout were not
+  remembered (D18).
+### Changed
+- Screen readers (D19): a matra after a consonant (and the Kannada nukta) is typed by the
+  keyboard layout as a real keystroke, so NVDA speaks it once, also in the Windows 11
+  Notepad.
+- Kannada (D20): nukta on Shift+X as in KaGaPa Nudi (after a consonant; after ೃ it gives
+  ೄ). ಌ and ೢ moved to AltGr+Z and Shift+AltGr+Z.
+- Installing again removes the keyboards you do not tick. At the start only the keyboards
+  in your Alt+Shift list are ticked, and the installer names the keyboards it will remove
+  and asks you to confirm. Partly installed keyboards are found and removed too.
+
+## 2.5.0 - 2026-11-30
+### Added
+- Eleven more keyboards from the reference keyboard charts (D14): Hindi, Marathi, Konkani,
+  Telugu, Tamil, Malayalam, Punjabi, Gujarati, Bengali, Assamese, Odia. Same typing rule:
+  one key gives the standalone vowel or, after a consonant, the matra.
+- The `x` extension key: nukta after a consonant, and the chart's combinations
+  (for example Malayalam ര x = റ, Tamil ந x = ன).
+- **Sulekhanee Settings**: language list, switching hotkeys, a different keyboard per
+  app window, default keyboard, and the way typed text is sent (for screen readers).
+- One universal, accessible installer: ordinary check boxes for the languages, installs
+  and removes keyboards, Start-menu entries, user manual.
+- Installer page **Alt+Shift list**: choose which installed keyboards Alt+Shift and
+  Win+Space switch to (also in Sulekhanee Settings). The list is saved in one step.
+- GitHub layout: GPL-3.0 licence, README, build instructions, user manual, CI workflow
+  that builds everything, optional free code signing (SignPath Foundation).
+- **MSKLC-style keyboard layout DLLs** (`kbdsul<id>.dll`, 64-bit, WOW64 and 32-bit),
+  generated from the same tables (D16). The layout types every key except the vowel keys
+  and `x`, as an MSKLC keyboard does; the text service only applies the vowel rule. So
+  typing also works in password fields and sandboxed apps, and in the Start menu NVDA
+  speaks the real letter instead of the English one.
+### Changed
+- Kannada keys from the developer's chart (D17): Shift+F visible halant, Shift+Z ಙ,
+  / back to punctuation; ೠ ೄ ೡ ೣ and nukta on AltGr. As in KaGaPa Nudi: ` ~ plain,
+  Shift+6 = ^, Shift+7 = & (no avagraha key; `a` after ಎ ಏ ಒ ಓ gives ಽ).
+- New name **Sulekhanee Native Keyboard**; each keyboard is named in its own script,
+  for example ಕನ್ನಡ ಸುಲೇಖನೀ(India) (D13). DLLs are `SULEKHANEE_<ID>64/32.dll`.
+- Microsoft Word gets typed text as character messages, so NVDA speaks each letter and
+  Space once and no longer repeats the word after Space (D12).
+- All languages come from one list (`tools/languages.py`); tables, product headers,
+  installer parts and build list are generated from it.
+- Build: shared code compiled once; all 26 DLLs in about one minute.
+### Removed
+- The per-language installers and the old Sulekhani files (the installer removes them).
+
+## 0.1.5 - 2026-11-26
+- Chrome, Edge and Electron apps get typed text as WM_CHAR: NVDA speaks every letter there.
+- D11: a vowel key gives the matra whenever a consonant is before the caret, also after
+  a click or arrow keys (the text before the caret is read from the document or the
+  edit control).
+- Live test scripts for Chrome (temporary profile) and for Edit / RichEdit / WPF.
+
+## 0.1.4 - 2026-11-26
+- Screen readers in document-based apps (WPF and similar): text is written as one TSF
+  composition per word, so NVDA speaks the typed letters. Backspace inside the word is
+  handled by the keyboard.
+
+## 0.1.3 - 2026-11-26
+- D10: Shift+R, Shift+F and Shift+X are vowel keys (vocalic R, RR, L).
+- D8/D9: no character on two keys in Kannada or Sanskrit; Z = ಞ / ञ, Shift+Z = nukta;
+  freed places hold ಱ ೞ ೝ ೱ ೲ ಁ । ॥ and the Devanagari equivalents; Sanskrit
+  Shift+E / Shift+O = ऎ / ऒ.
+- The context type is taken from TSF (transitory), so the first letter of a word is
+  handled correctly in document-based apps.
+
+## 0.1.2 - 2026-11-26
+- D3 corrected: Shift+V = ಔ/ೌ, Shift+Y = ಐ/ೈ (also Sanskrit).
+- D6: the old standalone-vowel keys of the KLC (`;` `'` `[` `]`, Shift+`,` Shift+`.`)
+  type punctuation again.
+- D7: Space goes to the app as a real key (screen readers speak "space").
+- Installers are written to `output\`.
+- Fixed: one Backspace could be counted twice; the language-list script did not find
+  Sanskrit stored as `sa-Deva`.
+- The old KLC keyboards were removed from the developer's language list.
+
+## 0.1.1 - 2026-11-26
+- Fixed: after a consonant, vowel keys gave the standalone vowel in Notepad-style apps
+  (the TSF context is empty there after every key). The keyboard now remembers what it
+  typed; clicks and navigation keys clear that memory.
+- Live typing tests (Edit, RichEdit, WPF) with a per-user test registration.
+
+## 0.1.0 - 2026-11-26
+- First version: Kannada and Sanskrit TSF keyboards for Windows 10/11, 64- and 32-bit,
+  built from the developer's KLC layouts with the matra rule (D1-D5), NSIS installers,
+  automatic Alt+Shift (language list) setup.

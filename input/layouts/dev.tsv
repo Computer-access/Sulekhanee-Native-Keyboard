@@ -1,0 +1,50 @@
+# Keyboard chart - Devanagari (Hindi, Marathi, Konkani)
+[keys]
+Q	ट	ठ
+W	ड	ढ
+R	र	-
+T	त	थ
+Y	य	-
+P	प	फ
+S	स	श
+D	द	ध
+F	्	ॅ
+G	ग	घ
+H	ह	ः
+J	ज	झ
+K	क	ख
+L	ल	ळ
+Z	ञ	-
+X	ष	-
+C	च	छ
+V	व	-
+B	ब	भ
+N	न	ण
+M	म	ं
+OEM_2	ङ	?	/
+OEM_PERIOD	।	>	.	॥
+OEM_COMMA	,	<
+[vowels]
+A	0	अ
+A	1	आ	ा
+I	0	इ	ि
+I	1	ई	ी
+U	0	उ	ु
+U	1	ऊ	ू
+E	0	ए	े
+E	1	ऍ	ॅ
+O	0	ओ	ो
+O	1	ऑ	ॉ
+Y	1	ऐ	ै
+V	1	औ	ौ
+R	1	ऋ	ृ
+E	2	ऎ	ॆ
+O	2	ऒ	ॊ
+[extension]
+ऋ	ॠ
+ृ	ॄ
+ऍ	ॲ
+[settings]
+nukta	़
+candrabindu	ँ
+extension	Shift+X

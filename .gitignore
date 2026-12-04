@@ -1,0 +1,11 @@
+﻿# build results
+/build/
+/output/
+/generated/
+__pycache__/
+*.pyc
+
+# private / not redistributable
+/Instruction.txt
+*.chm
+/CLAUDE.md
