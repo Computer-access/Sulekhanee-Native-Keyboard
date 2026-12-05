@@ -47,6 +47,22 @@ Python 3 and NSIS 3, then `build_all.cmd`.
 - [Code signing](docs/SIGNING.md)
 - [Changelog](CHANGELOG.md)
 
+## Code signing policy
+Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by
+[SignPath Foundation](https://signpath.org).
+
+- Committers and reviewers: [members of Computer-access](https://github.com/orgs/Computer-access/people)
+- Approvers: [owners of Computer-access](https://github.com/orgs/Computer-access/people?query=role%3Aowner)
+
+Only files built by GitHub Actions from the source code in this repository are signed.
+Every signing request is approved by hand by an approver. Details: [docs/SIGNING.md](docs/SIGNING.md).
+
+## Privacy policy
+This program will not transfer any information to other networked systems unless
+specifically requested by the user or the person installing or operating it.
+The keyboards work entirely on your computer; nothing you type is stored or sent.
+See [PRIVACY.md](PRIVACY.md).
+
 ## Licence
 Copyright © Computer Access group. Free software under the
 [GNU General Public License v3.0 or later](LICENSE).

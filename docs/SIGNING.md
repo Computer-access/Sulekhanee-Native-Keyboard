@@ -8,13 +8,31 @@ The [SignPath Foundation](https://signpath.org) signs open-source software for f
 its own certificate, when the binaries are built from the public source by GitHub Actions.
 This project is prepared for it (`.github/workflows/build.yml`).
 
+### Conditions of the SignPath Foundation (already met in this repository)
+- OSI-approved licence: GPL-3.0-or-later (`LICENSE`).
+- The README has the **Code signing policy** section: the attribution line, the team roles
+  (committers and reviewers, approvers) and the privacy policy (also `PRIVACY.md`).
+- Every signed file carries the same product name (`Sulekhanee Native Keyboard`) and
+  product version. Both come from `tools/languages.py` (`PRODUCT_NAME`, `VERSION`):
+  `gen_tables.py` writes `generated/version.h`, which `src/tsf/tsf.rc`, `src/kbd/kbd.rc`
+  and `src/settings/settings.rc` use, and the NSIS include it writes for the installer.
+  Change the version only in `tools/languages.py`.
+- Binaries are built only by GitHub Actions from this public source.
+
+### Conditions for the team
+- Every member with write access, and every SignPath user, has two-factor (MFA) sign-in.
+- Each release signing request is **approved by hand** in SignPath by an approver
+  (an owner of the Computer-access organization).
+- Do not sign anything that is not built from this repository.
+
 Steps (done once by the project owner):
 1. Publish the repository on GitHub (public), with the GPL-3.0 licence (already in `LICENSE`).
 2. Apply at https://signpath.org/apply - describe the project, link the repository.
    SignPath checks the project and creates an organization and a project for it.
 3. In SignPath, create two **artifact configurations** for the project:
-   - `binaries`: the zip from GitHub contains `SULEKHANEE_*.dll` and
-     `SulekhaneeSettings.exe`; sign every `.dll` and `.exe` (Authenticode).
+   - `binaries`: the zip from GitHub contains `SULEKHANEE_*.dll`, `kbdsul*.dll` and
+     `SulekhaneeSettings.exe`; sign every `.dll` and `.exe` (Authenticode), with the
+     restriction product name = `Sulekhanee Native Keyboard`.
    - `installer`: the zip contains `SulekhaneeNativeKeyboard-Setup-*.exe`; sign it.
 4. Link SignPath to the GitHub repository (Trusted Build System: GitHub.com) and create an
    API token for CI.
@@ -34,5 +52,5 @@ SDK (`signtool.exe`), `sign.cmd` signs the local build:
     set SIGN_CERT_SHA1=<certificate thumbprint>
     sign.cmd
 
-It signs `build\*.dll`, `build\SulekhaneeSettings.exe` and, if present, the installer in
+It signs `build\SULEKHANEE_*.dll`, the layout DLLs in `build\kbd\`, `build\SulekhaneeSettings.exe` and, if present, the installer in
 `output\`. Run it after `build.cmd` and again after `build_installer.cmd`.

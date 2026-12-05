@@ -2,6 +2,7 @@
 // label with an access key, tab order = top to bottom (screen readers).
 #include <windows.h>
 #include "resource.h"
+#include "version.h"
 
 LANGUAGE LANG_ENGLISH, SUBLANG_ENGLISH_US
 
@@ -73,17 +74,20 @@ BEGIN
     PUSHBUTTON      "Close", IDCANCEL, 273, 230, 50, 16
 END
 
+// name and version from generated\version.h (tools/languages.py), the same in every signed file
 1 VERSIONINFO
-FILEVERSION 3,5,0,0
-PRODUCTVERSION 3,5,0,0
+FILEVERSION SK_VERSION_NUM
+PRODUCTVERSION SK_VERSION_NUM
 BEGIN
     BLOCK "StringFileInfo"
     BEGIN
         BLOCK "040904B0"
         BEGIN
-            VALUE "CompanyName", "Computer Access group"
+            VALUE "CompanyName", SK_PUBLISHER
             VALUE "FileDescription", "Sulekhanee Native Keyboard Settings"
-            VALUE "ProductName", "Sulekhanee Native Keyboard"
+            VALUE "FileVersion", SK_VERSION_STR
+            VALUE "ProductName", SK_PRODUCT_NAME
+            VALUE "ProductVersion", SK_VERSION_STR
             VALUE "LegalCopyright", "GPL-3.0-or-later"
         END
     END

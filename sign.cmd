@@ -13,7 +13,7 @@ for /f "delims=" %%S in ('dir /b /s "%ProgramFiles(x86)%\Windows Kits\10\bin\*x6
 if "%SIGNTOOL%"=="" goto no_signtool
 set "TS=%CODESIGN_TIMESTAMP%"
 if "%TS%"=="" set "TS=http://timestamp.digicert.com"
-for %%F in (build\SULEKHANEE_*.dll build\SulekhaneeSettings.exe output\SulekhaneeNativeKeyboard-Setup-*.exe) do (
+for %%F in (build\SULEKHANEE_*.dll build\kbd\x64\kbdsul*.dll build\kbd\x86\kbdsul*.dll build\kbd\wow64\kbdsul*.dll build\SulekhaneeSettings.exe output\SulekhaneeNativeKeyboard-Setup-*.exe) do (
     if exist "%%F" (
         echo signing %%F
         "%SIGNTOOL%" sign /sha1 %SIGN_CERT_SHA1% /fd SHA256 /tr %TS% /td SHA256 "%%F" || exit /b 1

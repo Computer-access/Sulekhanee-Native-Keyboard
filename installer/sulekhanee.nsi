@@ -13,6 +13,7 @@ ManifestDPIAware true
 !include WinMessages.nsh
 !include WinVer.nsh
 !include StrFunc.nsh
+!include FileFunc.nsh
 !include "..\generated\languages.nsh"
 ${StrStr}
 
@@ -35,12 +36,15 @@ VIAddVersionKey "ProductName" "${PRODUCT_NAME}"
 VIAddVersionKey "CompanyName" "${PUBLISHER}"
 VIAddVersionKey "FileDescription" "${PRODUCT_NAME} Setup"
 VIAddVersionKey "FileVersion" "${VERSION}"
+VIAddVersionKey "ProductVersion" "${VERSION}"
 VIAddVersionKey "LegalCopyright" "GPL-3.0-or-later, ${PUBLISHER}"
 
 Var SELCOUNT
 Var REMOVING      ; installed keyboards that are not ticked (names, one per line)
 Var LISTOUT       ; the user's language list before installing (TIP= lines)
 Var LISTCHANGES   ; changes for the Alt+Shift list, for langlist.ps1 -Action apply
+Var SILENT_LANGS  ; silent install: ",kn,sa," from /LANGS=kn,sa ("" = all keyboards)
+Var SILENT_LIST   ; silent install: ",kn," from /LIST=kn (keyboards to add to the Alt+Shift list)
 !insertmacro DeclareLanguageVars
 !insertmacro DeclareListVars
 
@@ -77,7 +81,7 @@ Page custom ListPage ListPageLeave
 !macro RegSvr EXE DLL
   ExecWait '"${EXE}" /s "${DLL}"' $0
   ${If} $0 != 0
-    MessageBox MB_ICONSTOP "Could not register ${DLL} (error $0)."
+    MessageBox MB_ICONSTOP "Could not register ${DLL} (error $0)." /SD IDOK
     Abort
   ${EndIf}
 !macroend
@@ -191,7 +195,7 @@ Page custom ListPage ListPageLeave
 ; ---------------------------------------------------------------------------
 Function .onInit
   ${IfNot} ${AtLeastWin10}
-    MessageBox MB_ICONSTOP "${PRODUCT_NAME} needs Windows 10 or Windows 11."
+    MessageBox MB_ICONSTOP "${PRODUCT_NAME} needs Windows 10 or Windows 11." /SD IDOK
     Abort
   ${EndIf}
   !insertmacro DetectLanguages
@@ -211,6 +215,25 @@ Function .onInit
   Pop $0
   Pop $LISTOUT
   !insertmacro DetectListMembership
+  ${If} ${Silent}
+    ; Microsoft Store and other silent installs: no pages, so choose here. Never removes a keyboard.
+    ${GetParameters} $1
+    ${GetOptions} $1 "/LANGS=" $2
+    ${If} ${Errors}
+      StrCpy $SILENT_LANGS ""
+    ${Else}
+      StrCpy $SILENT_LANGS ",$2,"
+    ${EndIf}
+    ClearErrors
+    ${GetOptions} $1 "/LIST=" $2
+    ${If} ${Errors}
+      StrCpy $SILENT_LIST ""
+    ${Else}
+      StrCpy $SILENT_LIST ",$2,"
+    ${EndIf}
+    ClearErrors
+    !insertmacro SilentSelection
+  ${EndIf}
 FunctionEnd
 
 Function LanguagesPage
@@ -274,7 +297,7 @@ Section "Install"
     nsExec::ExecToLog 'powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$INSTDIR\langlist.ps1" -Action apply -ChangesFile "$LISTCHANGES"'
     Pop $0
     ${If} $0 != 0
-      MessageBox MB_ICONEXCLAMATION "The Alt+Shift list could not be updated. Open Sulekhanee Settings to choose the keyboards."
+      MessageBox MB_ICONEXCLAMATION "The Alt+Shift list could not be updated. Open Sulekhanee Settings to choose the keyboards." /SD IDOK
     ${EndIf}
   ${EndIf}
 
@@ -314,7 +337,7 @@ Section "Uninstall"
   DeleteRegKey HKLM "${UNINST_KEY}"
   SetRegView default
   ${If} ${RebootFlag}
-    MessageBox MB_YESNO "Restart Windows now to finish removing ${PRODUCT_NAME}?" IDNO +2
+    MessageBox MB_YESNO "Restart Windows now to finish removing ${PRODUCT_NAME}?" /SD IDNO IDNO +2
     Reboot
   ${EndIf}
 SectionEnd

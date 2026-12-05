@@ -1,9 +1,11 @@
 // Version information of the keyboard layout DLLs (MSKLC DLLs carry one too).
+// Name and version come from generated\version.h (tools/languages.py), the same in every signed file.
 #include <winver.h>
+#include "version.h"
 
 1 VERSIONINFO
-FILEVERSION 3,5,0,0
-PRODUCTVERSION 3,5,0,0
+FILEVERSION SK_VERSION_NUM
+PRODUCTVERSION SK_VERSION_NUM
 FILEOS VOS_NT_WINDOWS32
 FILETYPE VFT_DLL
 FILESUBTYPE VFT2_DRV_KEYBOARD
@@ -12,10 +14,11 @@ BEGIN
     BEGIN
         BLOCK "040904B0"
         BEGIN
-            VALUE "CompanyName", "Computer Access group"
+            VALUE "CompanyName", SK_PUBLISHER
             VALUE "FileDescription", "Sulekhanee Native Keyboard layout"
-            VALUE "FileVersion", "3.5.0"
-            VALUE "ProductName", "Sulekhanee Native Keyboard"
+            VALUE "FileVersion", SK_VERSION_STR
+            VALUE "ProductName", SK_PRODUCT_NAME
+            VALUE "ProductVersion", SK_VERSION_STR
             VALUE "LegalCopyright", "GPL-3.0-or-later"
         END
     END

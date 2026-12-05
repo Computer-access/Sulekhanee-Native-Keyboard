@@ -51,6 +51,11 @@ set "PATH=%PATH32%"
 "%GXX32%" %CFLAGS% -c src\engine\engine.cpp -o build\obj\x86\engine.o || exit /b 1
 "%GXX32%" %CFLAGS% -c src\engine\customkeys.cpp -o build\obj\x86\customkeys.o || exit /b 1
 "%GXX32%" %CFLAGS% -c src\tsf\textservice.cpp -o build\obj\x86\textservice.o || exit /b 1
+rem version information of the text service DLLs (product name and version for code signing)
+"%MSYS2%\mingw32\bin\windres.exe" -F pe-i386 -Igenerated src\tsf\tsf.rc -O coff -o build\obj\x86\tsf_res.o || exit /b 1
+set "PATH=%PATH64%"
+"%MSYS2%\mingw64\bin\windres.exe" -F pe-x86-64 -Igenerated src\tsf\tsf.rc -O coff -o build\obj\x64\tsf_res.o || exit /b 1
+set "PATH=%PATH32%"
 
 echo == Smoke-test programs
 "%GXX32%" -std=c++17 -municode -O1 -static tests\smoke_test.cpp -lole32 -luuid -o build\smoke32.exe || exit /b 1
@@ -60,9 +65,9 @@ set "PATH=%PATH64%"
 for %%L in (%BUILD_LANGS%) do (
     echo == %%L
     set "PATH=%PATH64%"
-    "%GXX64%" %CFLAGS% %LFLAGS% -DPRODUCT_%%L src\tsf\dllmain.cpp build\obj\x64\textservice.o build\obj\x64\engine.o build\obj\x64\customkeys.o src\tsf\sulekhanee.def %LIBS% -o build\SULEKHANEE_%%L64.dll || exit /b 1
+    "%GXX64%" %CFLAGS% %LFLAGS% -DPRODUCT_%%L src\tsf\dllmain.cpp build\obj\x64\textservice.o build\obj\x64\engine.o build\obj\x64\customkeys.o build\obj\x64\tsf_res.o src\tsf\sulekhanee.def %LIBS% -o build\SULEKHANEE_%%L64.dll || exit /b 1
     set "PATH=%PATH32%"
-    "%GXX32%" %CFLAGS% %LFLAGS% %X86% -DPRODUCT_%%L src\tsf\dllmain.cpp build\obj\x86\textservice.o build\obj\x86\engine.o build\obj\x86\customkeys.o src\tsf\sulekhanee.def %LIBS% -o build\SULEKHANEE_%%L32.dll || exit /b 1
+    "%GXX32%" %CFLAGS% %LFLAGS% %X86% -DPRODUCT_%%L src\tsf\dllmain.cpp build\obj\x86\textservice.o build\obj\x86\engine.o build\obj\x86\customkeys.o build\obj\x86\tsf_res.o src\tsf\sulekhanee.def %LIBS% -o build\SULEKHANEE_%%L32.dll || exit /b 1
     build\smoke64.exe build\SULEKHANEE_%%L64.dll !CLSID_%%L! >nul || (echo smoke test failed: %%L x64 & exit /b 1)
     build\smoke32.exe build\SULEKHANEE_%%L32.dll !CLSID_%%L! >nul || (echo smoke test failed: %%L x86 & exit /b 1)
 )
@@ -77,9 +82,9 @@ set "PATH=%PATH64%"
 "%MSYS2%\mingw64\bin\gcc.exe" -O1 -o build\kbd_check64.exe tests\kbd_check.c || exit /b 1
 set "PATH=%PATH32%"
 "%MSYS2%\mingw32\bin\gcc.exe" -O1 -DKBD_WOW64 -o build\kbd_check_wow.exe tests\kbd_check.c || exit /b 1
-"%MSYS2%\mingw32\bin\windres.exe" -F pe-i386 src\kbd\kbd.rc -O coff -o build\obj\x86\kbd_res.o || exit /b 1
+"%MSYS2%\mingw32\bin\windres.exe" -F pe-i386 -Igenerated src\kbd\kbd.rc -O coff -o build\obj\x86\kbd_res.o || exit /b 1
 set "PATH=%PATH64%"
-"%MSYS2%\mingw64\bin\windres.exe" -F pe-x86-64 src\kbd\kbd.rc -O coff -o build\obj\x64\kbd_res.o || exit /b 1
+"%MSYS2%\mingw64\bin\windres.exe" -F pe-x86-64 -Igenerated src\kbd\kbd.rc -O coff -o build\obj\x64\kbd_res.o || exit /b 1
 for %%L in (%BUILD_LANGS%) do (
     set "KL=%%L"
     call :lower KL
@@ -94,7 +99,7 @@ for %%L in (%BUILD_LANGS%) do (
 
 echo == Settings program
 set "PATH=%PATH64%"
-"%MSYS2%\mingw64\bin\windres.exe" -Isrc\settings src\settings\settings.rc -O coff -o build\obj\x64\settings_res.o || exit /b 1
+"%MSYS2%\mingw64\bin\windres.exe" -Isrc\settings -Igenerated src\settings\settings.rc -O coff -o build\obj\x64\settings_res.o || exit /b 1
 "%GXX64%" -std=c++17 -O2 -Wall -Wextra -municode -mwindows -DUNICODE -D_UNICODE -Isrc\settings -Isrc\engine -Igenerated src\settings\settings.cpp src\settings\mykeys.cpp src\engine\customkeys.cpp build\obj\x64\settings_res.o -static -s -lcomctl32 -lcrypt32 -ladvapi32 -lshell32 -luser32 -o build\SulekhaneeSettings.exe || exit /b 1
 
 echo == Done: build\SULEKHANEE_*.dll for %BUILD_LANGS%, build\SulekhaneeSettings.exe

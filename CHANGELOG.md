@@ -3,6 +3,16 @@
 All notable changes to Sulekhanee Native Keyboard. Decisions D1-D27 are in
 [docs/DECISIONS.md](docs/DECISIONS.md).
 
+## 3.5.1 - unreleased
+### Added
+- Silent installation for administrators and the Microsoft Store: `/S` installs every
+  keyboard (keyboards already installed stay), `/LANGS=kn,sa` installs only the listed
+  ones, `/LIST=kn` sets which keyboards are in the language list.
+- Every program file (keyboard DLLs, text service DLLs, Settings, installer) carries the
+  same product name and version, as code signing requires.
+### Documents
+- README: code signing policy (SignPath Foundation) and privacy policy.
+
 ## 3.5.0 - 2026-12-02
 ### Changed
 - No keyboard uses AltGr or Ctrl for letters any more (they clash with shortcuts of other

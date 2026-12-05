@@ -1,0 +1,17 @@
+Notes for certification (paste into Partner Center, Submission options, Notes for certification; max 2,000 characters)
+
+Sulekhanee Native Keyboard installs Indian-language keyboards: Windows Text Services Framework (TSF) text input processors plus keyboard layout DLLs, registered system-wide with regsvr32. It is not a driver and installs no NT service. Administrator rights are needed (the installer asks through UAC), because keyboards are registered for all users.
+
+Silent install: SulekhaneeNativeKeyboard-Setup-<version>.exe /S
+It installs all 13 keyboards and the Sulekhanee Settings program; keyboards that are already installed are kept. Uninstall: Settings, Apps, Sulekhanee Native Keyboard (or "%ProgramFiles%\Sulekhanee Native Keyboard\Uninstall.exe" /S).
+
+How to test:
+1. After installing, open Sulekhanee Settings from the Start menu.
+2. Add for example "Kannada" or "Sanskrit" to the Alt+Shift list.
+3. Open Notepad, press Win+Space and choose Sulekhanee Kannada.
+4. Type k then e: the result is ಕೆ. Type e alone: ಎ.
+5. Sanskrit: type s, o, a: the result is सोऽ (the avagraha comes by itself).
+
+Privacy: the keyboards work offline, make no network requests and store nothing that is typed.
+The app is free and open source (GPL v3): https://github.com/Computer-access/Sulekhanee-Native-Keyboard
+It is fully usable with the keyboard and with screen readers (NVDA, JAWS, Narrator).

@@ -62,4 +62,4 @@ for _i, _l in enumerate(LANGUAGES, start=1):
 
 PRODUCT_NAME = "Sulekhanee Native Keyboard"
 PUBLISHER = "Computer Access group"
-VERSION = "3.5.0"
+VERSION = "3.5.1"
