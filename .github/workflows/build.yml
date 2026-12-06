@@ -24,6 +24,18 @@ jobs:
         with:
           python-version: '3.12'
 
+      # A release tag (V3.5.3 or v3.5.3) must match VERSION in tools/languages.py, so the tag, the file
+      # names and the version inside every file are the same (code signing requires it).
+      - name: Tag matches the version
+        if: startsWith(github.ref, 'refs/tags/')
+        shell: pwsh
+        run: |
+          $tag = "${{ github.ref_name }}" -replace '^[vV]', ''
+          $line = Select-String -Path tools/languages.py -Pattern '^VERSION\s*=\s*"([^"]+)"'
+          $version = $line.Matches[0].Groups[1].Value
+          if ($tag -ne $version) { throw "The tag says $tag but tools/languages.py says VERSION = $version. Change VERSION, push, and tag again." }
+          "Tag and version agree: $version"
+
       - name: MSYS2 with 64- and 32-bit MinGW GCC
         id: msys2
         uses: msys2/setup-msys2@v2

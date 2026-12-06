@@ -3,7 +3,11 @@
 All notable changes to Sulekhanee Native Keyboard. Decisions D1-D27 are in
 [docs/DECISIONS.md](docs/DECISIONS.md).
 
-## 3.5.1 - unreleased
+## 3.5.3 - unreleased
+The release V3.5.2 was published with files that still said 3.5.1; 3.5.3 has the same
+changes with one version everywhere. A release build now stops when the tag and the
+version in `tools/languages.py` differ.
+
 ### Added
 - Silent installation for administrators and the Microsoft Store: `/S` installs every
   keyboard (keyboards already installed stay), `/LANGS=kn,sa` installs only the listed

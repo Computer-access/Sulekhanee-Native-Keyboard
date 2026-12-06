@@ -24,7 +24,7 @@ English is the main listing; add Kannada (kn-IN) and Hindi (hi-IN) as extra list
 
 | Field | Value |
 |---|---|
-| Package URL | https://github.com/Computer-access/Sulekhanee-Native-Keyboard/releases/download/V3.5.1/SulekhaneeNativeKeyboard-Setup-3.5.1.exe (the signed installer of the new release; the address must never change after submission) |
+| Package URL | https://github.com/Computer-access/Sulekhanee-Native-Keyboard/releases/download/V3.5.3/SulekhaneeNativeKeyboard-Setup-3.5.3.exe (the signed installer of the new release; the address must never change after submission) |
 | Architecture | x64 and x86 (one installer for both) |
 | Installer type | EXE |
 | Installer parameters (silent) | /S |
