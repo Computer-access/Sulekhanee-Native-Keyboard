@@ -19,7 +19,7 @@
 
 [number row]
 # Key	Unshifted	Shift	Caps Lock	Caps Lock + Shift
-`	‘	“	् U+200C
+`	‘	“	् U+200C	`
 1	१	॑	᳕	ꣳ
 2	२	॒	᳖	᳛
 3	३	॓	᳚	᳗
@@ -61,7 +61,7 @@ j	ज	झ	ज़	ज्ञ
 k	क	ख	क़	ख़
 l	ल	ळ	ऴ	ॢ
 ;	;	:
-'	’	”
+'	’	”	'	"
 
 [bottom row]
 # Key	Unshifted	Shift	Caps Lock	Caps Lock + Shift
@@ -98,4 +98,4 @@ Num.	.	.
 extension key	none
 nukta	nothing
 avagraha	ऽ
-avagraha after	ए ओ े ो
+avagraha after	आ ए ओ ा े ो

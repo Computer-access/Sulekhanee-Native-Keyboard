@@ -55,7 +55,9 @@ class KannadaTest(unittest.TestCase):  # D8, D17, D20, D28 as in the former KLC 
         self.assertEqual(vowel("KN", "z", 2), ("ಌ", "ೢ"))
         self.assertEqual(key("KN", "x")["by_state"][1], "಼")      # Shift+X = nukta
         self.assertEqual(key("KN", "f")["by_state"][1], "್‌")  # visible halant
-        self.assertEqual(key("KN", "`")["by_state"][0], "`")
+        self.assertEqual(key("KN", "`")["by_state"][:2], ["‘", "“"])   # D33: curly quotes
+        self.assertEqual(key("KN", "`")["caps"], ["`", "~"])              # ASCII on Caps Lock
+        self.assertEqual(key("KN", "'")["caps"], ["'", '"'])
         self.assertEqual(key("KN", "7")["by_state"][1], "&")
         self.assertEqual(key("KN", "6")["by_state"][1], "^")
         self.assertEqual(key("KN", "r")["caps"][0], "ಱ")

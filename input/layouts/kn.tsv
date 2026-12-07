@@ -19,7 +19,7 @@
 
 [number row]
 # Key	Unshifted	Shift	Caps Lock	Caps Lock + Shift
-`	`	~
+`	‘	“	`	~
 1	೧	!
 2	೨	̆	same	@
 3	೩	̄	#	nothing
@@ -61,7 +61,7 @@ j	ಜ	ಝ	ಜ್ಞ
 k	ಕ	ಖ	ಕ್ಷ
 l	ಲ	ಳ	ೞ	ೕ
 ;	;	:
-'	'	"
+'	’	”	'	"
 
 [bottom row]
 # Key	Unshifted	Shift	Caps Lock	Caps Lock + Shift

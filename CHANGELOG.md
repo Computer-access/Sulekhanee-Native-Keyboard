@@ -1,7 +1,16 @@
 # Changelog
 
-All notable changes to Sulekhanee Native Keyboard. Decisions D1-D32 are in
+All notable changes to Sulekhanee Native Keyboard. Decisions D1-D33 are in
 [docs/DECISIONS.md](docs/DECISIONS.md).
+
+## 3.6.3 - unreleased
+### Changed (D33)
+- Kannada: ` and ' type curly quotes ‘ “ ’ ” (as Sanskrit); the plain ` ~ ' " are on
+  Caps Lock of the same keys. Sanskrit: plain ' " on Caps Lock+', ` on Caps Lock+Shift+`.
+- Sanskrit: the a key types the avagraha also right after आ and its sign ा.
+### Fixed
+- `build.cmd` stopped with a failed test after the Kannada quote keys were changed (the
+  test still expected the old ` key).
 
 ## 3.6.2 - unreleased
 ### Changed (D32)

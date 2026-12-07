@@ -132,14 +132,16 @@ void Kannada() {
     ExpectBool("kn NumDel", Doc(L).eng.WouldHandle({DEL, false, 0x2E, 0, false}), false);
     { Doc d(L); d.Key(DEL, 0, false, 0x6E); Expect("kn Num .", d.text, u"."); }
     // ` key: KLC cell is %%, the LIGATURE row gives ZWJ + virama
-    { Doc d(L); d.Key(GRAVE); d.Key(GRAVE, SH); Expect("kn ` ~ are free (D17)", d.text, u"`~"); }
+    { Doc d(L); d.Key(GRAVE); d.Key(GRAVE, SH); Expect("kn ` Shift+` = curly quotes (D33)", d.text, u"‘“"); }
+    { Doc d(L); d.Key(GRAVE, 0, true); d.Key(GRAVE, SH, true); Expect("kn Caps ` ~ (D33)", d.text, u"`~"); }
     { Doc d(L); d.Key(K); d.Key(F, SH); d.Key(E); Expect("kn k Shift+F e = visible halant, then e", d.text, u"\u0C95\u0CCD\u200C\u0C8E"); }
     // SGCap / Caps Lock row
     { Doc d(L); d.Key(0x03, SH, true); Expect("kn caps Shift+2", d.text, u"@"); }
     // D6: old standalone-vowel keys are punctuation again (also with Caps Lock)
     struct { unsigned sc, sh; bool caps; const char16_t* want; } p[] = {
         {0x27, 0, false, u";"}, {0x27, SH, false, u":"}, {0x27, 0, true, u";"},
-        {0x28, 0, false, u"'"}, {0x28, SH, false, u"\""},
+        {0x28, 0, false, u"’"}, {0x28, SH, false, u"”"},             // D33 curly quotes
+        {0x28, 0, true, u"'"}, {0x28, SH, true, u"\""},              // ASCII on Caps Lock
         {0x1A, 0, false, u"["}, {0x1A, SH, false, u"{"},
         {0x1B, 0, false, u"]"}, {0x1B, SH, false, u"}"},
         {COMMA, 0, false, u","}, {COMMA, SH, false, u"<"},
@@ -201,6 +203,8 @@ void Sanskrit() {
     // D2 avagraha
     { Doc d(L); d.Key(E); d.Key(A); Expect("sa E a", d.text, u"एऽ"); }
     { Doc d(L); d.Key(O); d.Key(A); Expect("sa O a", d.text, u"ओऽ"); }
+    { Doc d(L); d.Key(A, SH); d.Key(A); Expect("sa AA a (D33)", d.text, u"आऽ"); }
+    { Doc d(L); d.Key(K); d.Key(A, SH); d.Key(A); Expect("sa KAA a (D33)", d.text, u"काऽ"); }
     { Doc d(L); d.Key(Q, SH); d.Key(E); d.Key(A); Expect("sa THE a", d.text, u"ठेऽ"); }
     { Doc d(L); d.Key(K); d.Key(E, SH); d.Key(A); Expect("sa K short-e a = standalone", d.text, u"कॆअ"); }
     { Doc d(L); d.Key(K); d.Key(Y, SH); d.Key(A); Expect("sa KAI a = standalone", d.text, u"कैअ"); }

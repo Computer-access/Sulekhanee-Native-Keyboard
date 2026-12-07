@@ -211,6 +211,13 @@ Now: nothing writes a Sulekhanee KLID into Substitutes (HKCU or the sign-in scre
 HKU\.DEFAULT); installer, langlist.ps1 and Settings set such an entry back to 00000409.
 Takes effect at the next sign-in.
 
+## D33. Curly quotes in Kannada; avagraha after आ (developer 2026-12-07)
+The developer changed `kn.tsv` (` = ‘ “, ' = ’ ”, as in Sanskrit) and `sa.tsv` (avagraha
+also after आ and ा). With that no key typed the plain ` ~ ' " any more, so they were put
+on the Caps Lock layer of the same keys: Kannada Caps Lock+` = `, Caps Lock+Shift+` = ~,
+Caps Lock+' = ', Caps Lock+Shift+' = "; Sanskrit Caps Lock+' = ', Caps Lock+Shift+' = ",
+Caps Lock+Shift+` = ` (Caps Lock+` is virama + ZWNJ, D31; Sanskrit has no ~).
+
 ## D32. Devanagari: . once = ।, twice = ॥ (developer 2026-12-07)
 "Press . once for danda, twice for double danda; then a key is free for >. This applies to
 every Devanagari keyboard."
