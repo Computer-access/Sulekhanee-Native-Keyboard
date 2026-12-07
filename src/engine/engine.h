@@ -67,6 +67,8 @@ private:
     const KeyDef* FindKey(const KeyInput& key) const;
     const VowelDef* FindVowel(unsigned sc, unsigned shift) const;
     const VowelDef* VowelFor(const KeyDef& k, const KeyInput& key) const;
+    bool HasCombo(const KeyDef& k, const KeyInput& key) const;   // D32
+    const ComboDef* ComboFor(const KeyDef& k, const KeyInput& key, std::u16string_view before) const;
     // KLC output for the key's shift state (Caps Lock applied); nullptr = -1.
     const char16_t* TableOutput(const KeyDef& k, const KeyInput& key) const;
 

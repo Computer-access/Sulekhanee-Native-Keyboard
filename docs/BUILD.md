@@ -26,9 +26,8 @@ Building does not install anything. To try the keyboards, run the installer.
 | Path | Content |
 |------|---------|
 | `tools/languages.py` | **the list of languages**: ids, LANGIDs, names, GUIDs, version |
-| `input/Kannada.klc`, `input/Sanskrit.klc` | the developer's own layouts (UTF-16) |
-| `input/layouts/*.tsv` | keyboard charts, one per script (format in `input/layouts/README.md`) |
-| `tools/klc2table.py` | KLC parser and the Kannada/Sanskrit rules (DECISIONS D1-D11) |
+| `input/layouts/<id>.tsv` | **the keys of each keyboard**, one file per language (format in `input/layouts/README.md`) |
+| `tools/layoutfile.py` | reads and writes those files; `python tools\layoutfile.py check` checks them |
 | `tools/gen_tables.py` | writes everything in `generated/` and `docs/KEYBOARDS.html` |
 | `src/engine/` | typing rule, pure C++17 (no Windows) |
 | `src/tsf/` | the TSF text service (one DLL per language) |
@@ -38,49 +37,41 @@ Building does not install anything. To try the keyboards, run the installer.
 | `tests/` | unit, smoke and live tests |
 
 ## Changing the keys of a keyboard (before a build)
-The letters of every key come from text files in `input\`. Change the file, then run
-`build_all.cmd`; the tables, layout DLLs, key page (`docs/KEYBOARDS.html`) and installer
-are made again from it. (Users can also change keys without a build: Settings, Edit layout.)
+Every keyboard has its own file, `input\layouts\<id>.tsv` (`kn.tsv` Kannada, `sa.tsv`
+Sanskrit, `hi.tsv` Hindi, `mr.tsv`, `kok.tsv`, `te.tsv`, `ta.tsv`, `ml.tsv`, `pa.tsv`,
+`gu.tsv`, `bn.tsv`, `as.tsv`, `or.tsv`). The file holds exactly what every key types.
+Change it, then run `build_all.cmd`; the tables, layout DLLs, key page
+(`docs/KEYBOARDS.html`) and installer are made again from it. (Users can also change keys
+without a build: Settings, Edit layout.)
 
-| Keyboard | File to change |
-|---|---|
-| Hindi, Marathi, Konkani | `input\layouts\dev.tsv` |
-| Bengali, Assamese | `input\layouts\ben.tsv` |
-| Punjabi | `input\layouts\gur.tsv` |
-| Gujarati | `input\layouts\guj.tsv` |
-| Odia | `input\layouts\ori.tsv` |
-| Telugu / Tamil / Malayalam | `input\layouts\tel.tsv` / `tam.tsv` / `mal.tsv` |
-| Kannada, Sanskrit | `input\Kannada.klc`, `input\Sanskrit.klc` (MSKLC can open them), plus the rules in `tools\klc2table.py` (`VOWELS`, `OVERRIDES`, `EXTRAS`, `EXT`) |
+A `.tsv` file is plain text (open it in Notepad, save as UTF-8). It has one section per
+row of the keyboard (`[number row]`, `[top row]`, `[home row]`, `[bottom row]`,
+`[other keys]`), then `[extension]` and `[settings]`. Each key line is
+`key<Tab>alone<Tab>Shift<Tab>Caps Lock<Tab>Caps Lock+Shift`:
 
-A `.tsv` file is plain text (open it in Notepad, save as UTF-8). Each line of `[keys]` is
-`key<Tab>letter<Tab>Shift letter`, optionally followed by `<Tab>Caps Lock letter<Tab>Caps
-Lock+Shift letter` (for rarely used characters; AltGr is not used); `-` means no letter.
-Example from `dev.tsv`:
+    k	ಕ	ಖ	ಕ್ಷ
+    e	ಎ / ೆ	ಏ / ೇ
+    .	.	>	।	॥
 
-    X	ष	-
-    OEM_PERIOD	।	>	.	॥
+`ಎ / ೆ` is a vowel: the letter alone, the matra after a consonant. `nothing` = no letter;
+`U+200C` = a character by its code. The Caps Lock columns may be left out.
 
-A vowel on the Caps Lock layer is a `[vowels]` line with shift `2` (Caps Lock) or `3`
-(Caps Lock+Shift), for example `E	2	ऎ	ॆ`.
+To make a new keyboard from an existing one, copy its file and change the letters row by
+row. `generated\missing_letters.txt` lists the letters of each script that no key types
+yet. The full format: `input\layouts\README.md`.
 
-Key names: `A`..`Z`, `0`..`9`, `OEM_COMMA` (,) `OEM_PERIOD` (.) `OEM_2` (/) `OEM_1` (;)
-`OEM_7` (') `OEM_4` ([) `OEM_6` (]) `OEM_5` (\) `OEM_3` (`) `OEM_MINUS` (-) `OEM_PLUS` (=).
-Vowels (standalone letter and matra) are in `[vowels]`: `key<Tab>shift (0/1)<Tab>vowel<Tab>matra`.
-The full format: `input\layouts\README.md`.
-
-`build.cmd` checks the files: a letter on two keys, a missing vowel key or a broken line
-stops the build with a message. Record a layout change in `docs/DECISIONS.md` and
-`CHANGELOG.md`.
+`build.cmd` checks the files: a broken line stops the build with the file name and line
+number. Record a layout change in `docs/DECISIONS.md` and `CHANGELOG.md`.
 
 ## Adding a language
-1. Add a chart file `input/layouts/<script>.tsv` (or reuse one).
+1. Add a keyboard file `input/layouts/<id>.tsv` (copy the one of a similar script).
 2. Add an entry to `tools/languages.py` with two new GUIDs (PowerShell:
    `[guid]::NewGuid()`); never change existing GUIDs.
-3. Run `build.cmd`. The tables, DLL, settings entry, installer check box and key page are
+3. Run `build.cmd`. The tables, DLL, settings entry, installer list row and key page are
    generated.
 
 ## Tests
-- `build.cmd` runs the parser tests (`tools/test_klc2table.py`), the engine tests
+- `build.cmd` runs the keyboard file tests (`tools/test_layouts.py`), the engine tests
   (`tests/engine_test.cpp`, all languages) and a COM smoke test for every DLL.
 - Live tests type real keys and take over the keyboard and the foreground window; run
   them only when nobody uses the computer. They change nothing permanently.

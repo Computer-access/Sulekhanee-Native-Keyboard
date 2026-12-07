@@ -1,0 +1,101 @@
+# Sulekhanee Native Keyboard - Kannada - ಕನ್ನಡ ಸುಲೇಖನೀ(India)
+# Key layout file: defines every character this keyboard types.
+#
+# Format: one key per line, columns separated by a Tab character:
+#   Key | Unshifted | Shift | Caps Lock | Caps Lock + Shift
+#
+# Cell values:
+#   text             the character or characters the key types
+#   vowel / sign     a vowel: the independent vowel is typed at the start of a
+#                    syllable, the vowel sign (matra) after a consonant
+#   vowel / nothing  a vowel with no sign (the inherent a)
+#   nothing          the key types no character at this level
+#   U+XXXX           a character by its Unicode code point; used for invisible
+#                    characters such as space (U+0020), ZWNJ (U+200C), ZWJ (U+200D)
+#   same             Caps Lock columns only: as without Caps Lock
+# The two Caps Lock columns may be omitted when Caps Lock does not change the key.
+#
+# Lines starting with # are comments. Full description: input/layouts/README.md
+
+[number row]
+# Key	Unshifted	Shift	Caps Lock	Caps Lock + Shift
+`	`	~
+1	೧	!
+2	೨	̆	same	@
+3	೩	̄	#	nothing
+4	೪	₹	$	nothing
+5	೫	%
+6	೬	^
+7	೭	&
+8	೮	*
+9	೯	(
+0	೦	)
+-	-	_
+=	=	+
+
+[top row]
+# Key	Unshifted	Shift	Caps Lock	Caps Lock + Shift
+q	ಟ	ಠ
+w	ಡ	ಢ
+e	ಎ / ೆ	ಏ / ೇ
+r	ರ	ಋ / ೃ	ಱ
+t	ತ	ಥ	೜
+y	ಯ	ಐ / ೈ
+u	ಉ / ು	ಊ / ೂ
+i	ಇ / ಿ	ಈ / ೀ
+o	ಒ / ೊ	ಓ / ೋ
+p	ಪ	ಫ
+[	[	{
+]	]	}
+\	\	|
+
+[home row]
+# Key	Unshifted	Shift	Caps Lock	Caps Lock + Shift
+a	ಅ / nothing	ಆ / ಾ	ೖ	ೳ
+s	ಸ	ಶ	ಶ್ರೀ	಄
+d	ದ	ಧ
+f	್	್ U+200C	ೠ / ೄ
+g	ಗ	ಘ
+h	ಹ	ಃ	ೱ	ೲ
+j	ಜ	ಝ	ಜ್ಞ
+k	ಕ	ಖ	ಕ್ಷ
+l	ಲ	ಳ	ೞ	ೕ
+;	;	:
+'	'	"
+
+[bottom row]
+# Key	Unshifted	Shift	Caps Lock	Caps Lock + Shift
+z	ಞ	ಙ	ಌ / ೢ
+x	ಷ	಼	ೡ / ೣ
+c	ಚ	ಛ	ಀ
+v	ವ	ಔ / ೌ
+b	ಬ	ಭ
+n	ನ	ಣ	ೝ
+m	ಮ	ಂ	ಁ
+,	,	<
+.	.	>	।	॥
+/	/	?
+
+[other keys]
+# Key	Unshifted	Shift	Caps Lock	Caps Lock + Shift
+Space	U+0020	U+0020
+Num.	.	.
+
+[extension]
+# The extension key, typed right after the first character, replaces it with the second.
+# Before	After
+ೃ	ೄ
+
+[combinations]
+# The key, pressed right after the Before characters, replaces them with After.
+# Key names: . Shift+. Caps Lock+. Caps Lock+Shift+.
+# Key	Before	After
+
+[settings]
+# extension key   x, Shift+x or none
+# nukta           added by the extension key after any other consonant
+# avagraha        typed by the a key right after one of the avagraha after characters
+extension key	Shift+x
+nukta	಼
+avagraha	ಽ
+avagraha after	ಎ ಏ ಒ ಓ ೆ ೇ ೊ ೋ

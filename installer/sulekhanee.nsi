@@ -1,9 +1,10 @@
 ; Sulekhanee Native Keyboard - universal installer (all languages, user picks).
 ; Build with build_installer.cmd (needs the DLLs and the settings program in build\).
 ;
-; Accessibility: only standard Windows controls (MUI2 pages plus one nsDialogs
-; page of ordinary check boxes), every control has text, no images that carry
-; information, keyboard access everywhere.
+; Accessibility: only standard Windows controls (MUI2 pages plus two nsDialogs
+; pages with a list of check boxes: arrows move, Space ticks, screen readers say
+; "checked"), every control has text, no images that carry information, keyboard
+; access everywhere.
 Unicode true
 ManifestDPIAware true
 !include MUI2.nsh
@@ -45,6 +46,7 @@ Var LISTOUT       ; the user's language list before installing (TIP= lines)
 Var LISTCHANGES   ; changes for the Alt+Shift list, for langlist.ps1 -Action apply
 Var SILENT_LANGS  ; silent install: ",kn,sa," from /LANGS=kn,sa ("" = all keyboards)
 Var SILENT_LIST   ; silent install: ",kn," from /LIST=kn (keyboards to add to the Alt+Shift list)
+!include "checklist.nsh"
 !insertmacro DeclareLanguageVars
 !insertmacro DeclareListVars
 
@@ -243,9 +245,9 @@ Function LanguagesPage
   ${If} $0 == error
     Abort
   ${EndIf}
-  ${NSD_CreateLabel} 0 0 100% 20u "Keyboards to keep or install. Ticked at the start: the keyboards in your Alt+Shift list. Any other installed keyboard is removed unless you tick it."
+  ${NSD_CreateLabel} 0 0 100% 20u "&Keyboards to keep or install (arrow keys move, Space ticks). Ticked at the start: the keyboards in your Alt+Shift list. An installed keyboard that is not ticked is removed."
   Pop $0
-  !insertmacro CreateLanguageCheckboxes
+  !insertmacro CreateLanguageList
   nsDialogs::Show
 FunctionEnd
 
@@ -270,9 +272,9 @@ Function ListPage
   ${If} $0 == error
     Abort
   ${EndIf}
-  ${NSD_CreateLabel} 0 0 100% 20u "Ticked keyboards are in your language list. Unticked ones stay installed; you can add them later in Sulekhanee Settings."
+  ${NSD_CreateLabel} 0 0 100% 20u "&Keyboards in your language list (arrow keys move, Space ticks). Unticked ones stay installed; you can add them later in Sulekhanee Settings."
   Pop $0
-  !insertmacro CreateListCheckboxes
+  !insertmacro CreateListList
   nsDialogs::Show
 FunctionEnd
 

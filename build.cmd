@@ -21,7 +21,7 @@ if not exist build\obj\x86 mkdir build\obj\x86
 
 echo == Tables
 python tools\gen_tables.py || exit /b 1
-python tools\test_klc2table.py || exit /b 1
+python tools\test_layouts.py || exit /b 1
 call generated\languages.cmd
 
 echo == Engine tests

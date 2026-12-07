@@ -74,6 +74,7 @@ bool Engine::IsContextKey(const KeyInput& key) const {
     unsigned st = key.shift & 7;
     if (st > 1) return false;
     if (layout_.extSc && key.sc == layout_.extSc && st == layout_.extShift) return true;
+    if (HasCombo(*k, key)) return true;  // D32: the text service replaces the character before
     return VowelFor(*k, key) != nullptr;
 }
 
@@ -96,6 +97,34 @@ const VowelDef* Engine::VowelFor(const KeyDef& k, const KeyInput& key) const {
     unsigned eff = st;
     if (key.capsLock && (k.cap & kCapLok)) eff ^= kShift;
     return FindVowel(key.sc, eff);
+}
+
+// D32: level of a key press for key combinations (0 plain, 1 Shift, 2 / 3 with Caps Lock
+// on a key that has its own Caps Lock row), or -1 for Ctrl / Alt.
+static int ComboLevel(const KeyDef& k, const KeyInput& key) {
+    const unsigned st = key.shift & 7;
+    if (st > 1) return -1;
+    return static_cast<int>(st) + ((key.capsLock && (k.cap & kSgCap)) ? 2 : 0);
+}
+
+bool Engine::HasCombo(const KeyDef& k, const KeyInput& key) const {
+    const int level = ComboLevel(k, key);
+    for (size_t i = 0; i < layout_.comboCount; ++i)
+        if (layout_.combos[i].sc == key.sc && layout_.combos[i].level == level) return true;
+    return false;
+}
+
+const ComboDef* Engine::ComboFor(const KeyDef& k, const KeyInput& key, std::u16string_view before) const {
+    if (before.empty()) return nullptr;
+    const int level = ComboLevel(k, key);
+    for (size_t i = 0; i < layout_.comboCount; ++i) {
+        const ComboDef& c = layout_.combos[i];
+        const std::u16string_view b(c.before);
+        if (c.sc == key.sc && c.level == level && !b.empty() && before.size() >= b.size() &&
+            before.substr(before.size() - b.size()) == b)
+            return &c;
+    }
+    return nullptr;
 }
 
 std::u16string Engine::LayoutText(const KeyInput& key) const {
@@ -147,6 +176,14 @@ KeyResult Engine::OnKey(const KeyInput& key, std::u16string_view before) {
     }
     const KeyDef& k = *kp;
     unsigned st = key.shift & 7;
+
+    // D32: key combination (. after । = ॥): replaces the characters before the caret.
+    if (const ComboDef* c = ComboFor(k, key, before)) {
+        inherentA_ = false;
+        r.deleteBefore = static_cast<unsigned>(std::u16string_view(c->before).size());
+        r.text = c->after;
+        return r;
+    }
 
     // Extension key (chart languages: unshifted x, D14; Kannada: Shift+X as in KaGaPa,
     // D20): turns the character before the caret into its variant, or adds the

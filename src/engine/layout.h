@@ -35,6 +35,15 @@ struct ExtDef {
     const char16_t* after;
 };
 
+// Key combination (D32): this key, pressed right after `before`, turns it into `after`
+// (Devanagari: . after । gives ॥). level: 0 plain, 1 Shift, 2 Caps Lock, 3 Caps Lock+Shift.
+struct ComboDef {
+    uint8_t sc;
+    uint8_t level;
+    const char16_t* before;
+    const char16_t* after;
+};
+
 struct LayoutDef {
     const KeyDef* keys;
     size_t keyCount;
@@ -47,6 +56,8 @@ struct LayoutDef {
     uint8_t extSc;                  // scan code of the extension key (unshifted), 0 = none
     const char16_t* nukta;          // extension key after a consonant adds this (or nullptr)
     uint8_t extShift = 0;           // shift state of the extension key (Kannada: 1 = Shift+X, D20)
+    const ComboDef* combos = nullptr;  // key combinations (D32)
+    size_t comboCount = 0;
 };
 
 }  // namespace sulekhani

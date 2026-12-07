@@ -2,8 +2,11 @@
 
     python tools/gen_tables.py
 
+Reads the keyboard files input/layouts/<id>.tsv (tools/layoutfile.py, D29).
 Writes (all in generated/, never edit by hand):
   tables_<id>.h      key tables for the engine
+  kbd_<id>.c         keyboard layout DLL tables (D16)
+  missing_letters.txt  letters of each script that no key types (for review)
   product_<ID>.h     identity of one DLL (LANGID, CLSID, profile, display name)
   product_select.h   picks product_<ID>.h from -DPRODUCT_<ID>
   languages.cmd      "set LANGS=KN SA ..." for build.cmd
@@ -16,146 +19,34 @@ import sys
 import unicodedata
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import klc2table as klc  # noqa: E402
-import capslayer  # noqa: E402
+import layoutfile as lf  # noqa: E402
 from languages import LANGUAGES, PRODUCT_NAME, PUBLISHER, VERSION  # noqa: E402
 
-ROOT = klc.ROOT
+ROOT = lf.ROOT
 GEN = os.path.join(ROOT, "generated")
-
-KLC_RULES = {"Kannada.klc": "kannada", "Sanskrit.klc": "sanskrit"}
-
-# Scan codes of the KLC virtual-key names (US positions).
-SC = {
-    "1": 0x02, "2": 0x03, "3": 0x04, "4": 0x05, "5": 0x06, "6": 0x07, "7": 0x08,
-    "8": 0x09, "9": 0x0A, "0": 0x0B, "OEM_MINUS": 0x0C, "OEM_PLUS": 0x0D,
-    "Q": 0x10, "W": 0x11, "E": 0x12, "R": 0x13, "T": 0x14, "Y": 0x15, "U": 0x16,
-    "I": 0x17, "O": 0x18, "P": 0x19, "OEM_4": 0x1A, "OEM_6": 0x1B,
-    "A": 0x1E, "S": 0x1F, "D": 0x20, "F": 0x21, "G": 0x22, "H": 0x23, "J": 0x24,
-    "K": 0x25, "L": 0x26, "OEM_1": 0x27, "OEM_7": 0x28, "OEM_3": 0x29, "OEM_5": 0x2B,
-    "Z": 0x2C, "X": 0x2D, "C": 0x2E, "V": 0x2F, "B": 0x30, "N": 0x31, "M": 0x32,
-    "OEM_COMMA": 0x33, "OEM_PERIOD": 0x34, "OEM_2": 0x35, "SPACE": 0x39, "DECIMAL": 0x53,
-}
-EXT_KEY = "X"  # the nukta / extension key: unshifted x
-
-# Same for every chart script (chart: "punctuation keys produce the same
-# punctuation"). (plain, shift); Shift+8 is the script's candrabindu.
-CHART_COMMON = {
-    "1": ("1", "!"), "2": ("2", "₹"), "3": ("3", "#"), "4": ("4", "$"), "5": ("5", "%"),
-    "6": ("6", "‌"), "7": ("7", "‍"), "8": ("8", None), "9": ("9", "("), "0": ("0", ")"),
-    "OEM_MINUS": ("-", "_"), "OEM_PLUS": ("=", "+"), "OEM_4": ("[", "{"), "OEM_6": ("]", "}"),
-    "OEM_5": ("\\", "|"), "OEM_1": (";", ":"), "OEM_7": ("'", '"'), "OEM_3": ("`", "~"),
-    "OEM_COMMA": (",", "<"), "OEM_PERIOD": (".", ">"), "OEM_2": ("/", "?"),
-    "SPACE": (" ", " "), "DECIMAL": (".", "."),
-}
-# ASCII symbols the chart replaces (Shift+2 = rupee, Shift+6/7 = ZWNJ/ZWJ,
-# Shift+8 = candrabindu) stay reachable with Caps Lock + Shift (D27; not AltGr,
-# whose combinations clash with shortcuts of other programs).
-CHART_CAPS = {"2": "@", "6": "^", "7": "&", "8": "*"}
-
-
-def nfc(s):
-    return None if s is None else unicodedata.normalize("NFC", s)
-
-
-def read_chart(chart: str) -> dict:
-    path = os.path.join(ROOT, "input", "layouts", f"{chart}.tsv")
-    sections: dict = {"keys": [], "vowels": [], "extension": [], "settings": []}
-    cur = None
-    with open(path, encoding="utf-8") as f:
-        for raw in f:
-            line = raw.rstrip("\r\n")
-            if not line.strip() or line.lstrip().startswith("#"):
-                continue
-            if line.startswith("["):
-                cur = line.strip("[] ")
-                continue
-            sections[cur].append(line.split("\t"))
-    settings = {r[0]: r[1] for r in sections["settings"]}
-    nukta = nfc(settings.get("nukta"))
-    candrabindu = nfc(settings.get("candrabindu"))
-
-    rows: dict = {}  # name -> by_state[8]
-    capsrow: dict = {}  # name -> [Caps Lock, Caps Lock+Shift] (D27)
-    layout_vowel: dict = {}  # (name, shift) -> what the layout types for a vowel key (matra)
-    for name, (plain, shift) in CHART_COMMON.items():
-        st = [None] * 8
-        st[0] = plain
-        st[1] = candrabindu if name == "8" else shift
-        if name in CHART_CAPS:
-            capsrow[name] = [None, CHART_CAPS[name]]
-        rows[name] = st
-    for r in sections["keys"]:
-        name, plain, shift = r[0], r[1], r[2]
-        st = rows.setdefault(name, [None] * 8)
-        st[0] = None if plain == "-" else nfc(plain)
-        st[1] = None if shift == "-" else nfc(shift)
-        # optional columns 4 and 5: the Caps Lock row (Caps Lock, Caps Lock+Shift), D27.
-        # Not AltGr: AltGr combinations clash with shortcuts of other programs.
-        if len(r) > 3:
-            capsrow.setdefault(name, [None, None])[0] = None if r[3] == "-" else nfc(r[3])
-        if len(r) > 4:
-            capsrow.setdefault(name, [None, None])[1] = None if r[4] == "-" else nfc(r[4])
-    # D26: the extension key may be Shift+X (KaGaPa style) instead of x
-    ext_shift = 1 if settings.get("extension", "x").lower() == "shift+x" else 0
-    if ext_shift and nukta:
-        rows.setdefault(EXT_KEY, [None] * 8)[1] = nukta  # where the text service is off
-    vowels = []
-    for r in sections["vowels"]:
-        name, sh, alone = r[0], int(r[1]), nfc(r[2])
-        matra = nfc(r[3]) if len(r) > 3 else ""
-        vowels.append((SC[name], sh, alone, matra))
-        if sh >= 2:  # D27: a vowel on the Caps Lock row (the layout types its matra)
-            capsrow.setdefault(name, [None, None])[sh - 2] = matra or alone
-            continue
-        layout_vowel[(name, sh)] = matra or alone
-        st = rows.setdefault(name, [None] * 8)
-        st[sh] = alone
-    # every letter key belongs to the layout, even when a level is empty
-    for c in "ABCDEFGHIJKLMNOPQRSTUVWXYZ":
-        rows.setdefault(c, [None] * 8)
-    keys = []
-    for name, st in rows.items():
-        vk = klc.VK_NAMES[name]
-        caps = None
-        if name in capsrow:  # SGCap key: a level without its own Caps Lock letter repeats the normal one
-            c = capsrow[name]
-            caps = [c[i] if c[i] is not None else layout_vowel.get((name, i), st[i]) for i in (0, 1)]
-        keys.append({"sc": SC[name], "vk": vk, "cap": klc.SGCAP if caps else 0, "by_state": st, "caps": caps})
-    keys.sort(key=lambda k: k["sc"])
-    ext = [(nfc(a), nfc(b)) for a, b in sections["extension"]]
-    return {"keys": keys, "vowels": vowels, "avagraha": None, "ext": ext,
-            "ext_sc": SC[EXT_KEY], "ext_shift": ext_shift, "nukta": nukta, "ligatures": []}
-
-
-def read_klc(file: str) -> dict:
-    rules = KLC_RULES[file]
-    data = klc.parse_klc(os.path.join(ROOT, "input", file))
-    klc.apply_overrides(rules, data)
-    data["vowels"] = klc.VOWELS[rules]
-    data["avagraha"] = klc.AVAGRAHA[rules]
-    ext = klc.EXT.get(rules)  # D20
-    data["ext"] = list(ext["ext"]) if ext else []
-    data["ext_sc"] = ext["sc"] if ext else 0
-    data["ext_shift"] = ext["shift"] if ext else 0
-    data["nukta"] = ext["nukta"] if ext else None
-    data["rules"] = rules
-    return data
+SGCAP, CAPLOK = lf.SGCAP, 1  # KeyDef.cap bits (src/engine/layout.h)
 
 
 def load(lang: dict) -> dict:
-    kind, src = lang["source"]
-    data = read_klc(src) if kind == "klc" else read_chart(src)
-    return capslayer.apply(data)  # D28: Caps Lock layer instead of AltGr / Ctrl
+    return lf.read(lf.path_of(lang))
 
 
-cstr = klc.cstr
+def cstr(s) -> str:
+    if s is None:
+        return "nullptr"
+    # \uXXXX takes exactly four digits, so it is safe next to any following char.
+    def esc(c: str) -> str:
+        if c in '"\\':
+            return "\\" + c
+        if ord(c) > 0x7E:
+            return f"\\u{ord(c):04X}"
+        return c
+    return 'u"' + "".join(esc(c) for c in s) + '"'
 
 
 def emit_table(lang: dict, data: dict) -> str:
     ns = "t_" + lang["id"].lower()
-    kind, src = lang["source"]
-    origin = f"input/{src}" if kind == "klc" else f"input/layouts/{src}.tsv"
+    origin = "input/layouts/" + os.path.basename(lf.path_of(lang))
     out = [
         f"// GENERATED by tools/gen_tables.py from {origin}. Do not edit by hand.",
         "#pragma once",
@@ -179,6 +70,12 @@ def emit_table(lang: dict, data: dict) -> str:
         for a, b in data["ext"]:
             out.append(f"    {{{cstr(a)}, {cstr(b)}}},")
         out += ["};", ""]
+    combos = data.get("combos", [])
+    if combos:  # D32
+        out.append("inline const ComboDef kCombos[] = {")
+        for sc, level, a, b in combos:
+            out.append(f"    {{0x{sc:02X}, {level}, {cstr(a)}, {cstr(b)}}},")
+        out += ["};", ""]
     ava, after = data["avagraha"] or (None, None)
     out += [
         "inline const LayoutDef kLayout = {",
@@ -187,6 +84,7 @@ def emit_table(lang: dict, data: dict) -> str:
         f"    {cstr(ava)}, {cstr(after)},",
         ("    kExt, sizeof(kExt) / sizeof(kExt[0]),") if data["ext"] else "    nullptr, 0,",
         f"    0x{data['ext_sc']:02X}, {cstr(data['nukta'])}, {data.get('ext_shift', 0)},",
+        ("    kCombos, sizeof(kCombos) / sizeof(kCombos[0]),") if combos else "    nullptr, 0,",
         "};",
         "",
         f"}}  // namespace sulekhani::{ns}",
@@ -282,7 +180,6 @@ def emit_nsh() -> str:
         "!macro DeclareLanguageVars",
     ]
     for l in LANGUAGES:
-        out.append(f"  Var CB_{l['id']}")
         out.append(f"  Var SEL_{l['id']}")
         out.append(f"  Var HAS_{l['id']}")
     out += ["!macroend", "",
@@ -305,24 +202,27 @@ def emit_nsh() -> str:
                 f"    StrCpy $HAS_{i} 1",
                 "  ${EndIf}"]
     out += ["  SetRegView default", "!macroend", "",
-            "; two columns of standard check boxes (screen readers read their state)",
-            "!macro CreateLanguageCheckboxes"]
-    for i, l in enumerate(LANGUAGES):
-        col, row = divmod(i, 7)
-        x, y = 0 if col == 0 else 52, 22 + row * 11
-        out += [f'  ${{NSD_CreateCheckbox}} {x}% {y}u 48% 10u "{l["english"]} - {l["name"]}"',
-                f"  Pop $CB_{l['id']}",
-                f'  ${{If}} $HAS_{l["id"]} == 1',
-                f'  ${{AndIf}} $LIST_{l["id"]} == 1',
-                f"    ${{NSD_Check}} $CB_{l['id']}",
-                "  ${EndIf}"]
-    out += ["!macroend", "",
+            "; one list of check boxes, row i = language i (LV_* macros in sulekhanee.nsi)",
+            "!macro CreateLanguageList", "  !insertmacro LV_Create"]
+    for l in LANGUAGES:
+        i = l["id"]
+        out += [f'  StrCpy $R1 "{l["english"]} - {l["name"]}"',
+                f"  ${{If}} $HAS_{i} == 1",
+                '    StrCpy $R1 "$R1, installed"',
+                "  ${EndIf}",
+                "  StrCpy $R2 0",
+                f"  ${{If}} $HAS_{i} == 1",
+                f"  ${{AndIf}} $LIST_{i} == 1",
+                "    StrCpy $R2 1",
+                "  ${EndIf}",
+                "  !insertmacro LV_Add $R1 $R2"]
+    out += ["  !insertmacro LV_Done", "!macroend", "",
             "; $REMOVING = English names of installed keyboards that are not ticked",
             "!macro ReadLanguageCheckboxes", "  StrCpy $SELCOUNT 0", '  StrCpy $REMOVING ""']
-    for l in LANGUAGES:
-        out += [f"  ${{NSD_GetState}} $CB_{l['id']} $0",
+    for row, l in enumerate(LANGUAGES):
+        out += [f"  !insertmacro LV_GetCheck {row} $0",
                 f"  StrCpy $SEL_{l['id']} 0",
-                "  ${If} $0 == ${BST_CHECKED}",
+                "  ${If} $0 == 1",
                 f"    StrCpy $SEL_{l['id']} 1",
                 "    IntOp $SELCOUNT $SELCOUNT + 1",
                 f'  ${{ElseIf}} $HAS_{l["id"]} == 1',
@@ -345,7 +245,7 @@ def emit_nsh() -> str:
     # ---- Alt+Shift list page
     out += ["!macroend", "", "!macro DeclareListVars"]
     for l in LANGUAGES:
-        out += [f"  Var CBL_{l['id']}", f"  Var LIST_{l['id']}"]
+        out += [f"  Var LROW_{l['id']}", f"  Var LIST_{l['id']}"]
     out += ["!macroend", "",
             "; LIST_<ID> = 1 when the keyboard is in the user's list now (from $LISTOUT),",
             "; or when it is being installed for the first time",
@@ -358,27 +258,21 @@ def emit_nsh() -> str:
                 f'  ${{ElseIf}} $HAS_{l["id"]} != 1',
                 f"    StrCpy $LIST_{l['id']} 1",
                 "  ${EndIf}"]
-    out += ["!macroend", "", "!macro CreateListCheckboxes"]
-    for i, l in enumerate(LANGUAGES):
-        col, row = divmod(i, 7)
-        x, y = 0 if col == 0 else 52, 22 + row * 11
-        out += [f'  ${{If}} $SEL_{l["id"]} == 1',
-                f'    ${{NSD_CreateCheckbox}} {x}% {y}u 48% 10u "{l["english"]} - {l["name"]}"',
-                "  ${Else}",
-                f'    ${{NSD_CreateCheckbox}} {x}% {y}u 48% 10u "{l["english"]} (not installed)"',
-                "  ${EndIf}",
-                f"  Pop $CBL_{l['id']}",
-                f'  ${{If}} $SEL_{l["id"]} != 1',
-                f"    EnableWindow $CBL_{l['id']} 0",
-                f'  ${{ElseIf}} $LIST_{l["id"]} == 1',
-                f"    ${{NSD_Check}} $CBL_{l['id']}",
+    out += ["!macroend", "", "; only the keyboards that will be installed; LROW_<ID> = their row",
+            "!macro CreateListList", "  !insertmacro LV_Create"]
+    for l in LANGUAGES:
+        i = l["id"]
+        out += [f"  ${{If}} $SEL_{i} == 1",
+                f"    StrCpy $LROW_{i} $LVROW",
+                f'    !insertmacro LV_Add "{l["english"]} - {l["name"]}" $LIST_{i}',
                 "  ${EndIf}"]
-    out += ["!macroend", "", "; writes the changes for langlist.ps1 -ChangesFile (too long for one NSIS string)", "!macro ReadListCheckboxes",
+    out += ["  !insertmacro LV_Done", "!macroend", "",
+            "; writes the changes for langlist.ps1 -ChangesFile (too long for one NSIS string)", "!macro ReadListCheckboxes",
             '  StrCpy $LISTCHANGES "$PLUGINSDIR\\listchanges.txt"', '  FileOpen $9 $LISTCHANGES w']
     for l in LANGUAGES:
         out += [f'  ${{If}} $SEL_{l["id"]} == 1',
-                f"    ${{NSD_GetState}} $CBL_{l['id']} $0",
-                "    ${If} $0 == ${BST_CHECKED}",
+                f"    !insertmacro LV_GetCheck $LROW_{l['id']} $0",
+                "    ${If} $0 == 1",
                 f'      FileWrite $9 "add,{l["tag"]},{tip(l)},{l["klid"]}$\\r$\\n"',
                 "    ${Else}",
                 f'      FileWrite $9 "remove,{l["tag"]},{tip(l)},{l["klid"]}$\\r$\\n"',
@@ -446,9 +340,14 @@ def emit_settings_langs() -> str:
     return "\n".join(out)
 
 
-KEY_LABEL = {"OEM_MINUS": "-", "OEM_PLUS": "=", "OEM_4": "[", "OEM_6": "]", "OEM_5": "\\",
-             "OEM_1": ";", "OEM_7": "'", "OEM_3": "`", "OEM_COMMA": ",", "OEM_PERIOD": ".",
-             "OEM_2": "/", "SPACE": "Space", "DECIMAL": "Num ."}
+def key_label(sc: int, shift: int) -> str:
+    """Key name as in the keyboard files, Shift+A style for shifted letters."""
+    name = lf.KEY_OF_SC[sc]
+    if name == "Num.":
+        name = "Num ."
+    if shift & 1:
+        return "Shift+" + (name.upper() if len(name) == 1 else name)
+    return name
 
 
 def show(s) -> str:
@@ -469,8 +368,7 @@ def show(s) -> str:
 
 def emit_keyboards_html() -> str:
     """docs/KEYBOARDS.html: every key of every keyboard (generated, always matches the DLLs)."""
-    vk_name = {v: n for n, v in klc.VK_NAMES.items()}
-    out = ['<!doctype html>', '<html lang="en"><head><meta charset="utf-8">',
+    out =['<!doctype html>', '<html lang="en"><head><meta charset="utf-8">',
            f"<title>{PRODUCT_NAME} - keys of every keyboard</title>",
            "<style>body{font-family:'Segoe UI',sans-serif;max-width:60em;margin:1em auto;padding:0 1em}"
            "table{border-collapse:collapse;margin-bottom:2em}th,td{border:1px solid #888;padding:.2em .6em}"
@@ -488,10 +386,8 @@ def emit_keyboards_html() -> str:
         out.append(f'<h2 id="{l["id"]}">{l["english"]} - {l["name"]}</h2>')
         out.append("<table><caption>Vowel keys</caption><tr><th scope='col'>Key</th>"
                    "<th scope='col'>Alone</th><th scope='col'>After a consonant</th></tr>")
-        sc_name = {v: k for k, v in SC.items()}
         for sc, sh, alone, matra in data["vowels"]:
-            key = KEY_LABEL.get(sc_name[sc], sc_name[sc])
-            key = ("Shift+" + key) if sh & 1 else key.lower()
+            key = key_label(sc, sh)
             if sh >= 2:
                 key = "Caps Lock+" + key  # D27
             out.append(f"<tr><th scope='row'>{show(key)}</th><td>{show(alone)}</td>"
@@ -503,11 +399,10 @@ def emit_keyboards_html() -> str:
                    "<th scope='col'>Caps Lock+Shift</th><th scope='col'>AltGr</th>"
                    "<th scope='col'>Shift+AltGr</th><th scope='col'>Ctrl</th></tr>")
         for k in data["keys"]:
-            name = vk_name.get(k["vk"], "?")
-            if name == "SPACE":
+            if lf.KEY_OF_SC[k["sc"]] == "Space":
                 continue
             st = k["by_state"]
-            caps = ((k["caps"] or []) + [None, None])[:2] if k["cap"] & klc.SGCAP else [None, None]
+            caps = ((k["caps"] or []) + [None, None])[:2] if k["cap"] & SGCAP else [None, None]
             # a Caps Lock letter is shown only where it differs from the normal key
             capcells = [None if ((k["sc"], 2 + i) in vowel_keys or (k["sc"], i) in vowel_keys or caps[i] == st[i])
                         else caps[i] for i in (0, 1)]
@@ -515,7 +410,7 @@ def emit_keyboards_html() -> str:
                      [st[6], st[7], st[2]])
             if not any(cells):
                 continue
-            label = KEY_LABEL.get(name, name.lower() if len(name) == 1 else name)
+            label = key_label(k["sc"], 0)
             out.append(f"<tr><th scope='row'>{show(label)}</th>" +
                        "".join(f"<td>{show(c)}</td>" for c in cells) + "</tr>")
         out.append("</table>")
@@ -526,6 +421,9 @@ def emit_keyboards_html() -> str:
             if data["nukta"]:
                 parts.append(f"after any other consonant it adds the nukta {show(data['nukta'])}")
             out.append("; ".join(parts) + ".</p>")
+        for sc, level, a, b in data.get("combos", []):  # D32
+            key = lf.format_key_level(sc, level)
+            out.append(f"<p>Key <kbd>{show(key)}</kbd> right after {show(a)} turns it into {show(b)}.</p>")
     out.append("</body></html>")
     return "\n".join(out)
 
@@ -576,9 +474,9 @@ def kbd_tables(data: dict):
             if st[3] is None and c3 is not None:
                 st[3] = chr(c3)
         attr = []
-        if k["cap"] & klc.SGCAP:
+        if k["cap"] & SGCAP:
             attr.append("SGCAPS")
-        if k["cap"] & klc.CAPLOK:
+        if k["cap"] & CAPLOK:
             attr.append("CAPLOK")
         cells = []
         for i, s in enumerate(st[c] for c in KBD_COLS):
@@ -587,7 +485,7 @@ def kbd_tables(data: dict):
             else:
                 cells.append(cell(vk, i, s))
         rows.append((vk, "|".join(attr) or "0", cells))
-        if k["cap"] & klc.SGCAP:
+        if k["cap"] & SGCAP:
             caps = ((k["caps"] or []) + [None, None])[:2]
             capcells = [f"0x{ord(c):04X}" if c and len(c) == 1 else WCH_NONE for c in caps]
             rows.append((0xFF, "0", capcells + [WCH_NONE] * 4))
@@ -621,6 +519,35 @@ def emit_kbd(lang: dict, data: dict) -> str:
     return "\n".join(out)
 
 
+def missing_letters_report() -> str:
+    """Letters of each keyboard's Unicode block that no key types (help when a keyboard
+    file is made or changed). Precomposed nukta letters are typed as consonant + nukta."""
+    out = ["Letters of the script that no key types. Generated by tools/gen_tables.py.", ""]
+    for lang in LANGUAGES:
+        data = load(lang)
+        have = set()
+        for k in data["keys"]:
+            have.update(s for s in k["by_state"] + (k["caps"] or []) if s)
+        for _, _, alone, matra in data["vowels"]:
+            have.update(s for s in (alone, matra) if s)
+        have.update(b for _, b in data["ext"])
+        have.update(s for s in (data["nukta"], (data["avagraha"] or (None,))[0]) if s)
+        chars = {c for s in have for c in s}
+        block = next((ord(c) & ~0x7F for c in sorted(chars) if 0x0900 <= ord(c) < 0x0D80 and
+                      unicodedata.category(c) == "Lo"), None)
+        missing = []
+        if block is not None:
+            for cp in range(block, block + 0x80):
+                c = chr(cp)
+                name = unicodedata.name(c, "")
+                if (name and unicodedata.category(c) in ("Lo", "Mn", "Mc", "Po", "So") and c not in chars
+                        and not unicodedata.decomposition(c)):
+                    missing.append(f"   {c}  U+{cp:04X}  {name.title()}")
+        out.append(f"== {lang['english']} ({lang['id']}): {len(missing) or 'none'}")
+        out += missing
+    return "\n".join(out) + "\n"
+
+
 def write(name: str, text: str, newline: str = "\n") -> None:
     with open(os.path.join(GEN, name), "w", encoding="utf-8", newline=newline) as f:
         f.write(text)
@@ -635,12 +562,7 @@ def main() -> int:
         write(f"kbd_{lang['id'].lower()}.c", emit_kbd(lang, data))
         print(f"{lang['id']:4} {lang['english']:10} {len(data['keys'])} keys, "
               f"{len(data['vowels'])} vowel keys, {len(data['ext'])} x-combinations")
-    # D28: what moved to / was added on the Caps Lock layer, for review
-    rep = []
-    for lang in LANGUAGES:
-        rep.append(f"== {lang['english']} ({lang['id']})")
-        rep += ["   " + line for line in load(lang)["caps_report"]]
-    write("caps_layer_report.txt", "\n".join(rep) + "\n")
+    write("missing_letters.txt", missing_letters_report())
     write("product_select.h", emit_select())
     write("version.h", emit_version())
     write("settings_languages.h", emit_settings_langs())

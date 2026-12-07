@@ -1,7 +1,6 @@
-# Windows batch files need CRLF; KLC files are UTF-16 binary for git
+# Windows batch files need CRLF
 *.cmd text eol=crlf
 *.bat text eol=crlf
 *.nsi text eol=crlf
 *.nsh text eol=crlf
-*.klc binary
 * text=auto

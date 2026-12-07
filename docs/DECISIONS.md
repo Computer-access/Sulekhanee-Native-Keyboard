@@ -211,6 +211,62 @@ Now: nothing writes a Sulekhanee KLID into Substitutes (HKCU or the sign-in scre
 HKU\.DEFAULT); installer, langlist.ps1 and Settings set such an entry back to 00000409.
 Takes effect at the next sign-in.
 
+## D32. Devanagari: . once = ।, twice = ॥ (developer 2026-12-07)
+"Press . once for danda, twice for double danda; then a key is free for >. This applies to
+every Devanagari keyboard."
+- New in the keyboard files: `[combinations]`, lines `key  before  after`. The key pressed
+  right after `before` replaces it with `after` (engine: `ComboDef`, `Engine::ComboFor`; it
+  is a context key for the layout-assist mode). Levels as in the key names: `.`,
+  `Shift+.`, `Caps Lock+.`, `Caps Lock+Shift+.`.
+- Sanskrit, Hindi, Marathi, Konkani: `.  ।  ॥`. Three presses give ॥। (the third starts a
+  new danda). Sanskrit: Shift+. = > (was ॥), Caps Lock+. = full stop,
+  Caps Lock+Shift+. = ॥ (was >). Hindi, Marathi, Konkani already had Shift+. = >.
+- The developer then asked to do it ("do it"): Bengali, Assamese, Odia and Punjabi, whose .
+  key also types ।, have the same combination.
+
+## D31. Devanagari: nukta on Shift+X, ॐ on \ (developer 2026-12-07)
+The developer changed `sa.tsv` and asked to check it and do the same on every Devanagari
+keyboard: "Keep only ष and ़ on the x key. Put ॐ on the \ key; move what was there to a
+similar place on the Caps Lock layer."
+- Sanskrit: x = ष, Shift+X = ़ (a plain key, not the extension key). The developer's edit
+  had made Shift+X a vowel "़ / ॢ" and put "ऌ " (with a trailing space) on Shift+Z; now
+  Shift+Z is the vowel ऌ / ॢ (as Shift+X was, D10).
+- Sanskrit: \ = ॐ, Shift+\ = ZWNJ (as before), Caps Lock+\ = ZWJ (was \ alone),
+  Caps Lock+Shift+\ = |, Caps Lock+Shift+/ = \ (next to /).
+- Sanskrit, from the developer's edit: ` = ‘, Shift+` = “ (the edit had left a ZWNJ after
+  it, removed), ' = ’, Shift+' = ”. ॐ was on `; virama + ZWNJ (Shift+`) moved to
+  Caps Lock+`.
+- Hindi, Marathi, Konkani already had x = ष and Shift+X = nukta (D26). Now \ = ॐ,
+  Shift+\ = | (as before), Caps Lock+\ = \; Caps Lock+Shift+O (ॐ before) types nothing.
+
+## D30. Installer: a list of check boxes (developer 2026-12-07)
+"Can the installer's interface be done differently?" The developer chose a list: the two
+pages (keyboards to install, Alt+Shift list) each show one list view with check boxes
+instead of 13 check boxes in two columns. One tab stop; Up / Down move, Space ticks,
+screen readers say "checked"; a row says "installed" for an installed keyboard. Buttons
+Tick all and Untick all. The Alt+Shift page lists only the keyboards being installed.
+Code: `installer/checklist.nsh` (LV_* macros), rows generated in `generated/languages.nsh`.
+
+## D29. One keyboard file per language, the same format for all (developer 2026-12-07)
+"KLC only for Kannada and Sanskrit and something else for the rest - not like this.
+Convert all KLC tables to tsv, with sections so they can be changed as needed; every
+language its own tsv file, so making another language is easy."
+- `input/layouts/<id>.tsv` holds exactly what every key types, for all 13 keyboards
+  (Hindi, Marathi and Konkani; Bengali and Assamese no longer share a file). Sections
+  follow the rows of the keyboard (the developer's choice): number row, top row, home
+  row, bottom row, other keys, then extension and settings. Format:
+  `input/layouts/README.md`; code: `tools/layoutfile.py`.
+- The files were written from the 3.5.3 sources (KLC files + the rules of
+  `klc2table.py`, the chart files + `CHART_COMMON`, then `capslayer.py`) and read back
+  to the same keyboards. Differences in the generated tables only where nothing changes:
+  the order of vowels, the plain/Shift text of vowel keys (the vowel table is used), and
+  a Caps Lock row equal to the normal row (Tamil 8).
+- Removed (developer: delete): `input/Kannada.klc`, `input/Sanskrit.klc`,
+  `tools/klc2table.py` and its test, `tools/capslayer.py`, the shared chart files. The
+  rules D1-D28 are now in the letters of the files themselves.
+- `generated/missing_letters.txt` replaces the Caps Lock report: letters of each script
+  that no key types.
+
 ## D28. No AltGr or Ctrl letters at all; more letters on Caps Lock (developer 2026-12-02)
 "Move those (Kannada and Sanskrit AltGr letters). You can also refer to the Unicode charts
 to add extra letters on the Caps Lock layer." Done in `tools/capslayer.py` for every keyboard

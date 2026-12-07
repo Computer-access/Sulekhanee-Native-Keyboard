@@ -1,35 +1,80 @@
-# Keyboard charts
+# Keyboard files
 
-One file per script, transcribed by hand (2026-11-30) from the keyboard charts the
-developer gave as a reference, then changed by the developer's decisions
-(docs/DECISIONS.md). The reference material is not part of this repository.
-`docs/CHART_REVIEW.md` lists the places that need a native reader's check.
+One file per language, named by its id in `tools/languages.py`: `kn.tsv` Kannada,
+`sa.tsv` Sanskrit, `hi.tsv` Hindi, `mr.tsv` Marathi, `kok.tsv` Konkani, `te.tsv` Telugu,
+`ta.tsv` Tamil, `ml.tsv` Malayalam, `pa.tsv` Punjabi, `gu.tsv` Gujarati, `bn.tsv` Bengali,
+`as.tsv` Assamese, `or.tsv` Odia.
 
-## File format (UTF-8, tab separated, `#` starts a comment)
+A file holds exactly what every key of its keyboard types; the build reads nothing else
+(D29). Kannada and Sanskrit came from the developer's own KLC layouts with the rules of
+D1-D20, the others from the keyboard charts the developer gave as a reference; both with
+the Caps Lock layer of D27/D28. `docs/CHART_REVIEW.md` lists places of the chart keyboards
+that need a native reader's check.
 
-    [keys]       key  plain  shift  [caps  [caps+shift]]
-                                            one row per key; '-' = nothing;
-                                            the last two columns are optional: the
-                                            letters with Caps Lock on (D27)
-    [vowels]     key  shift  standalone  matra
-                 shift 0 / 1 = plain / Shift; 2 / 3 = with Caps Lock (D27)
-                 (matra '' = inherent a: nothing after a consonant)
-    [extension]  before  after              the extension key turns `before` into `after`
-    [settings]   nukta <char>               the extension key after a consonant adds this
-                 candrabindu <char>         Shift+8
-                 extension Shift+X          the extension key is Shift+X (KaGaPa style)
-                                            instead of x (D26, dev.tsv)
+## Format
 
-AltGr is not used in these files: AltGr combinations clash with shortcuts of other
-programs (D27). Rarely used letters go on the Caps Lock layer.
+UTF-8 text, columns separated by tabs. A line starting with `#` is a comment.
 
-Changes by the developer: dev.tsv x = ष, z = ञ, / = ङ, Shift+X = extension key (D26);
-`.` = । in dev.tsv, ben.tsv, ori.tsv, gur.tsv (D26); Caps Lock layer: full stop and ॥ on
-the `.` key, / on the `/` key, ऎ ऒ on e and o (dev.tsv), @ ^ & * on Shift+2/6/7/8 (D27).
+### Keys: one section per row of the keyboard
 
-Which file is which keyboard: dev = Hindi, Marathi, Konkani; ben = Bengali, Assamese;
-gur = Punjabi; guj = Gujarati; ori = Odia; tel = Telugu; tam = Tamil; mal = Malayalam.
+    [number row]    ` 1 2 3 4 5 6 7 8 9 0 - =
+    [top row]       q w e r t y u i o p [ ] \
+    [home row]      a s d f g h j k l ; '
+    [bottom row]    z x c v b n m , . /
+    [other keys]    Space, Num. (the full stop of the number pad)
 
-`key` uses the KLC virtual-key names: A..Z, 0..9, OEM_COMMA, OEM_PERIOD, ...
-Rows not listed (digits, punctuation, Space) are the same for every script and are
-added by `tools/gen_tables.py` (see `CHART_COMMON` there).
+Each line: `Key  Unshifted  Shift  Caps Lock  Caps Lock + Shift`
+
+    k	ಕ	ಖ	ಕ್ಷ
+    e	ಎ / ೆ	ಏ / ೇ
+    a	ಅ / nothing	ಆ / ಾ	ೖ	ೳ
+    3	೩	̄	#	nothing
+
+- A cell is the letters the key types: one letter, or several (`ಕ್ಷ`).
+- `ಎ / ೆ` is a vowel: the letter is typed alone, the matra after a consonant.
+  `ಅ / nothing` types nothing after a consonant (the inherent a).
+- `nothing`: the key types nothing at that level.
+- `U+200C`: a character by its code, for characters you cannot see (space, ZWNJ,
+  ZWJ). Several parts are separated by spaces: `್ U+200C` is virama + ZWNJ.
+- The two Caps Lock columns may be left out, or say `same`: Caps Lock then does not
+  change the key. A key that has one Caps Lock letter types `same` or `nothing` in the
+  other column.
+- Keys are not typed with AltGr or Ctrl (D27, D28): rare letters go on Caps Lock.
+- Every key of the five sections is listed in every file (the build checks this).
+
+### [extension]
+
+The extension key (`[settings]`) right after `before` replaces it with `after`:
+
+    # before	after
+    ೃ	ೄ
+
+### [combinations]
+
+A key pressed right after `Before` replaces those characters with `After`. The key name
+may start with `Shift+`, `Caps Lock+` or `Caps Lock+Shift+`:
+
+    # Key	Before	After
+    .	।	॥
+
+(Devanagari: . once types ।, twice ॥, D32.)
+
+### [settings]
+
+    extension key	Shift+x       x, Shift+x or none
+    nukta	಼                    the extension key after any other consonant adds this
+    avagraha	ಽ                 the a key right after one of the next letters types this
+    avagraha after	ಎ ಏ ಒ ಓ ೆ ೇ ೊ ೋ
+
+## Making a keyboard from another one
+
+Copy the file of a keyboard with a similar layout to `<new id>.tsv` and change the letters
+section by section: the rows keep their keys, only the letters change. Add the language to
+`tools/languages.py`. After `build.cmd`, `generated/missing_letters.txt` lists the letters
+of the new script that no key types yet.
+
+## Checks
+
+`build.cmd` reads every file (`tools/test_layouts.py`); a mistake stops the build with the
+file name and line number. `python tools\layoutfile.py check` reads them on their own and
+says whether each one is in the standard form (the form the converter writes).

@@ -1,9 +1,45 @@
 # Changelog
 
-All notable changes to Sulekhanee Native Keyboard. Decisions D1-D27 are in
+All notable changes to Sulekhanee Native Keyboard. Decisions D1-D32 are in
 [docs/DECISIONS.md](docs/DECISIONS.md).
 
-## 3.5.3 - unreleased
+## 3.6.2 - unreleased
+### Changed (D32)
+- Sanskrit, Hindi, Marathi, Konkani, and also Bengali, Assamese, Odia and Punjabi (their
+  . key types । too): the . key types । and, pressed again right after it, turns it into ॥. Sanskrit: Shift+. now types > (it typed ॥); ॥ is also on
+  Caps Lock+Shift+. and the full stop on Caps Lock+.
+### Added
+- Keyboard files: a `[combinations]` section (a key pressed right after given characters
+  replaces them), read by the typing engine.
+
+## 3.6.1 - unreleased
+### Changed (D31)
+- Sanskrit: Shift+X types the nukta ़ (x = ष, Shift+X = ़); the vowel ऌ / ॢ moved to
+  Shift+Z. The \ key types ॐ; ZWJ moved to Caps Lock+\, the backslash to
+  Caps Lock+Shift+/. ` and ' type curly quotes ‘ “ ’ ”; virama + ZWNJ moved to Caps Lock+`.
+- Hindi, Marathi, Konkani: the \ key types ॐ (it was on Caps Lock+Shift+O); the backslash
+  moved to Caps Lock+\, | stays on Shift+\.
+- Keyboard files: clearer comments at the top; `python tools\layoutfile.py format`
+  writes them in the standard form.
+
+## 3.6.0 - unreleased
+### Changed
+- Installer: the keyboards are a list with check boxes on each page instead of 13 check
+  boxes in two columns: arrow keys move, Space ticks, a row says "installed" for an
+  installed keyboard; buttons Tick all and Untick all. The Alt+Shift page lists only the
+  keyboards being installed (D30).
+- Every keyboard has its own file `input/layouts/<id>.tsv` in one format, with a section
+  per keyboard row; it holds exactly what every key types (D29). Kannada and Sanskrit no
+  longer come from KLC files; Hindi, Marathi and Konkani (and Bengali and Assamese) no
+  longer share a file. The keys typed are the same as in 3.5.3.
+### Added
+- `generated/missing_letters.txt`: letters of each script that no key types.
+- `python tools\layoutfile.py check` checks the keyboard files.
+### Removed
+- `input/Kannada.klc`, `input/Sanskrit.klc`, `tools/klc2table.py`, `tools/capslayer.py`
+  and the shared chart files.
+
+## 3.5.3 - 2026-12-06
 The release V3.5.2 was published with files that still said 3.5.1; 3.5.3 has the same
 changes with one version everywhere. A release build now stops when the tag and the
 version in `tools/languages.py` differ.

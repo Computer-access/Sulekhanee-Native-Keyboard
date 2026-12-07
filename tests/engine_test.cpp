@@ -191,7 +191,7 @@ void Sanskrit() {
     { Doc d(L); d.Key(K); d.Key(V, SH); Expect("sa K Shift+V", d.text, u"कौ"); }
     { Doc d(L); d.Key(Y); d.Key(V); Expect("sa y v consonants", d.text, u"यव"); }
     { Doc d(L); d.Key(0x27); d.Key(0x27, SH); d.Key(0x28); d.Key(COMMA, SH);
-      Expect("sa D6 punctuation", d.text, u";:'<"); }
+      Expect("sa D6 punctuation (' = curly quote, D31)", d.text, u";:’<"); }
     { Doc d(L); d.Key(0x34); Expect("sa danda kept", d.text, u"।"); }
     ExpectBool("sa Space passes through", Doc(L).eng.WouldHandle({SPACE, false, 0x20, 0, false}), false);
     { Doc d(L); d.Key(K); d.Key(SPACE); d.Key(E); Expect("sa KA space E", d.text, u"क ए"); }
@@ -207,19 +207,25 @@ void Sanskrit() {
     // ligatures on Ctrl layers (KLC LIGATURE section)
     { Doc d(L); d.Key(J, SH, true); d.Key(I); Expect("sa Caps Shift+j = jnya, I (D28)", d.text, u"ज्ञि"); }
     { Doc d(L); d.Key(0x31, 0, true); d.Key(A, SH); Expect("sa Caps n = ksha, A (D28)", d.text, u"क्षा"); }
-    // nukta (Shift+Z) keeps the consonant
-    { Doc d(L); d.Key(K); d.Key(0x2C, SH); d.Key(A, SH); Expect("sa K nukta A", d.text, u"क़ा"); }
+    // nukta (Shift+X, D31) keeps the consonant
+    { Doc d(L); d.Key(K); d.Key(X, SH); d.Key(A, SH); Expect("sa K nukta A (D31)", d.text, u"क़ा"); }
     // same changes as Kannada
     { Doc d(L); d.Key(0x2C); d.Key(I); Expect("sa Z = nya + matra", d.text, u"ञि"); }
-    { Doc d(L); d.Key(GRAVE, SH); Expect("sa Shift+` = virama ZWNJ", d.text, u"्‌"); }
-    { Doc d(L); d.Key(X, SH); Expect("sa Shift+X = vocalic L", d.text, u"ऌ"); }
-    // D10: Shift+R / Shift+F / Shift+X are vowel keys (standalone or matra)
+    { Doc d(L); d.Key(GRAVE, 0, true); Expect("sa Caps ` = virama ZWNJ (D31)", d.text, u"्‌"); }
+    { Doc d(L); d.Key(GRAVE); d.Key(GRAVE, SH); Expect("sa ` Shift+` = curly quotes (D31)", d.text, u"‘“"); }
+    { Doc d(L); d.Key(0x2B); Expect("sa \\ = om (D31)", d.text, u"ॐ"); }
+    { Doc d(L); d.Key(0x34); d.Key(0x34); Expect("sa . . = double danda (D32)", d.text, u"॥"); }
+    { Doc d(L); d.Key(K); d.Key(0x34); d.Key(0x34); d.Key(0x34); Expect("sa k . . . (D32)", d.text, u"क॥।"); }
+    { Doc d(L); d.Key(0x34, SH); Expect("sa Shift+. = > (D32)", d.text, u">"); }
+    { Doc d(L); d.Key(0x34); d.Key(0x34, 0, true); Expect("sa . Caps . = danda full stop (D32)", d.text, u"।."); }
+    { Doc d(L); d.Key(0x35, SH, true); Expect("sa Caps Shift+/ = backslash (D31)", d.text, u"\\"); }
+    // D10: Shift+R / Shift+F / Shift+Z (D31, was Shift+X) are vowel keys (standalone or matra)
     { Doc d(L); d.Key(0x13, SH); Expect("sa Shift+R alone", d.text, u"ऋ"); }
     { Doc d(L); d.Key(K); d.Key(0x13, SH); Expect("sa K Shift+R", d.text, u"कृ"); }
     { Doc d(L); d.Key(F, SH); Expect("sa Shift+F alone", d.text, u"ॠ"); }
     { Doc d(L); d.Key(K); d.Key(F, SH); Expect("sa K Shift+F", d.text, u"कॄ"); }
-    { Doc d(L); d.Key(X, SH); Expect("sa Shift+X alone", d.text, u"ऌ"); }
-    { Doc d(L); d.Key(K); d.Key(X, SH); Expect("sa K Shift+X", d.text, u"कॢ"); }
+    { Doc d(L); d.Key(0x2C, SH); Expect("sa Shift+Z alone (D31)", d.text, u"ऌ"); }
+    { Doc d(L); d.Key(K); d.Key(0x2C, SH); Expect("sa K Shift+Z (D31)", d.text, u"कॢ"); }
     { Doc d(L); d.Key(F, SH, true); d.Key(K); d.Key(F, SH, true); Expect("sa Caps Shift+f LL alone / after ka (D28)", d.text, u"ॡकॣ"); }
     { Doc d(L); d.Key(0x13, 0, true); d.Key(I); Expect("sa Caps r = RRA + matra", d.text, u"ऱि"); }
     ExpectBool("sa Shift+AltGr+R free", Doc(L).eng.WouldHandle({0x13, false, 'R', ALTGR | SH, false}), false);
@@ -255,6 +261,8 @@ void Charts() {
         { Doc d(L); d.Key(K); d.Key(R_, SH); d.Key(XK, SH); Expect("hi k R Shift+X", d.text, u"कॄ"); }
         { Doc d(L); d.Key(E, SH); d.Key(XK, SH); Expect("hi E Shift+X = candra a", d.text, u"ॲ"); }
         { Doc d(L); d.Key(XK, SH); Expect("hi Shift+X alone writes nothing", d.text, u""); }
+    { Doc d(L); d.Key(0x2B); d.Key(0x2B, SH); d.Key(0x2B, 0, true); Expect("hi \\ = om, | , Caps \\ (D31)", d.text, u"ॐ|\\"); }
+    { Doc d(L); d.Key(0x34); d.Key(0x34); Expect("hi . . = double danda (D32)", d.text, u"॥"); }
         { Doc d(L); d.Key(0x34); d.Key(0x34, 0, true); d.Key(0x34, SH, true); Expect("hi . = danda, Caps . (D27)", d.text, u"।.॥"); }
         { Doc d(L); d.Key(0x35); d.Key(0x35, 0, true); d.Key(0x2C); Expect("hi / = nga, Caps /, z = nya (D27)", d.text, u"ङ/ञ"); }
         ExpectBool("hi AltGr+. unused (D27)", Doc(L).eng.WouldHandle({0x34, false, 0xBE, ALTGR, false}), false);
@@ -298,6 +306,7 @@ void Charts() {
         { Doc d(L); d.Key(K); d.Key(E); Expect("pa ke", d.text, u"ਕੇ"); }
         { Doc d(L); d.Key(0x1F, SH); d.Key(A, SH); Expect("pa sha + aa (nukta form)", d.text, u"ਸ਼ਾ"); }
         { Doc d(L); d.Key(COMMA, SH); Expect("pa < = tippi", d.text, u"ੰ"); }
+        { Doc d(L); d.Key(0x34); d.Key(0x34); Expect("pa . . = double danda (D32)", d.text, u"॥"); }
     }
     {  // Gujarati
         const LayoutDef& L = t_gu::kLayout;
@@ -307,6 +316,7 @@ void Charts() {
     {  // Bengali / Assamese
         const LayoutDef& L = t_bn::kLayout;
         { Doc d(L); d.Key(Y, SH); Expect("bn Y = yya (canonical)", d.text, u"য়"); }
+        { Doc d(L); d.Key(0x34); d.Key(0x34); Expect("bn . . = double danda (D32)", d.text, u"॥"); }
         { Doc d(L); d.Key(T_); d.Key(XK); Expect("bn t x = khanda ta", d.text, u"ৎ"); }
         { Doc d(L); d.Key(K); d.Key(E, SH); Expect("bn k E = ai sign", d.text, u"কৈ"); }
         { Doc d(L); d.Key(V, SH); d.Key(I); Expect("bn Assamese ra + i", d.text, u"ৰি"); }
