@@ -3,6 +3,15 @@
 All notable changes to Sulekhanee Native Keyboard. Decisions D1-D33 are in
 [docs/DECISIONS.md](docs/DECISIONS.md).
 
+## 3.6.4 - unreleased
+### Fixed
+- Pressing . twice gave no ॥ in Word, Notepad++, Edit and RichEdit boxes (Notebook
+  Library and many other programs): the । was removed but the ॥ never arrived. The same
+  happened to the x / Shift+X extension key there. The text that replaces the removed
+  characters was sent as a Unicode keystroke, which such windows drop; it now follows
+  the Backspace as an ordinary character. (Windows 11 Notepad was not affected.)
+- Live tests: the full-stop key is typed correctly, and there are runs for । and ॥.
+
 ## 3.6.3 - unreleased
 ### Changed (D33)
 - Kannada: ` and ' type curly quotes ‘ “ ’ ” (as Sanskrit); the plain ` ~ ' " are on

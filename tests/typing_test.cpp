@@ -70,7 +70,7 @@ struct Step {
 Step K(char c) {
     bool shift = c >= 'A' && c <= 'Z';
     char up = (c >= 'a' && c <= 'z') ? char(c - 32) : c;
-    WORD vk = (up == ' ') ? VK_SPACE : (up == ';') ? VK_OEM_1 : (WORD)up;
+    WORD vk = (up == ' ') ? VK_SPACE : (up == ';') ? VK_OEM_1 : (up == '.') ? VK_OEM_PERIOD : (WORD)up;
     return {Step::Key, vk, shift};
 }
 
@@ -216,6 +216,11 @@ void SanskritTests() {
     Run("ka ; i", Keys("k;i"), L"क;इ");
     Run("ka e bksp bksp i", Keys("ke<<i"), L"इ");
     Run("space twice", Keys("k  i"), L"क  इ");
+    // D32: . once = danda, right after it again = double danda
+    Run("ka danda", Keys("k."), L"क।");
+    Run("ka double danda", Keys("k.."), L"क॥");
+    Run("double danda alone", Keys(".."), L"॥");
+    Run("ka space double danda", Keys("k .."), L"क ॥");
 }
 
 void KannadaTests() {

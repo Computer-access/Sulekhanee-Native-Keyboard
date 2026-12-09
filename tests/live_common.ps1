@@ -106,6 +106,7 @@ function Send-Keys([IntPtr]$h, [string]$keys) {
             '[' { [Live]::Key(0x25, $false, $false) }
             ']' { [Live]::Key(0x27, $false, $false) }
             ' ' { [Live]::Key(0x20, $false, $false) }
+            '.' { [Live]::Key(0xBE, $false, $false) }   # the full-stop key (ToUpper would give VK_DELETE)
             default { [Live]::Key([uint16][char]::ToUpper($c), [char]::IsUpper($c), $false) }
         }
         Start-Sleep -Milliseconds 250
@@ -130,6 +131,11 @@ function Invoke-StandardRuns([string]$product) {
         Run 'ka e bksp o' 'ke<o'  0x915,0x94B
         Run 'ka left right i' 'k[]i' 0x915,0x93F
         Run 'kamala space'  'kmlA ' 0x915,0x92E,0x932,0x93E,0x20
+        # D32: . once = danda, twice = double danda
+        Run 'ka danda'        'k.'    0x915,0x964
+        Run 'ka double danda' 'k..'   0x915,0x965
+        Run 'double danda alone' '..' 0x965
+        Run 'space double danda' 'k ..' 0x915,0x20,0x965
     } else {
         Run 'ka e'        'ke'    0xC95,0xCC6
         Run 'ka i'        'ki'    0xC95,0xCBF

@@ -219,9 +219,18 @@ LRESULT CALLBACK CTextService::MouseProc(int code, WPARAM wp, LPARAM lp) {
 LRESULT CALLBACK CTextService::GetMsgProc(int code, WPARAM wp, LPARAM lp) {
     if (code == HC_ACTION && wp == PM_REMOVE && t_service) {
         const MSG* m = reinterpret_cast<const MSG*>(lp);
+        if (m && (m->message == WM_CHAR || (m->message == WM_KEYDOWN && m->wParam == VK_PACKET)))
+            DBG("msg %s %04X", m->message == WM_CHAR ? "WM_CHAR" : "KEYDOWN VK_PACKET", (unsigned)m->wParam);
+        // D32 / extension key: the app now takes the character of our last injected
+        // Backspace, so the text that replaces the removed characters comes right after it.
+        if (m && m->message == WM_CHAR && m->wParam == 8 && t_service->injectedBackspaces_ == 0)
+            t_service->PostTextAfterBackspace();
         if (m && (m->message == WM_KEYDOWN || m->message == WM_SYSKEYDOWN)) {
             CTextService* s = t_service;
             WPARAM vk = m->wParam;
+            // An app that never turned our Backspace into a character: the waiting
+            // text still lands before this key does anything.
+            if (s->injectedBackspaces_ == 0) s->PostTextAfterBackspace();
             s->UpdateLayoutAssist();
             const KeyInput key = s->MakeKey(vk, m->lParam);
             if (s->passVk_ && vk == s->passVk_) {
@@ -443,7 +452,10 @@ STDMETHODIMP CTextService::OnSetFocus(BOOL foreground) {
 STDMETHODIMP CTextService::OnTestKeyDown(ITfContext* ctx, WPARAM wp, LPARAM lp, BOOL* eaten) {
     if (!eaten) return E_INVALIDARG;
     *eaten = FALSE;
-    if (wp == VK_PACKET) return S_OK;  // Unicode input passes through untouched
+    if (wp == VK_PACKET) {
+        DBG("OnTestKeyDown VK_PACKET");
+        return S_OK;  // Unicode input passes through untouched
+    }
     if (!IsContextUsable(ctx)) {
         // D18: with our layout active, a vowel key must not reach it (it would
         // type the matra); OnKeyDown writes it without a context. Fields that
@@ -752,9 +764,14 @@ bool CTextService::IsWmCharWindow(HWND h) {
     return lstrcmpW(cls, L"_WwG") == 0;  // Microsoft Word document window
 }
 
-// Removes `count` characters before the caret and types `text`, as keystrokes:
-// Backspace, then Unicode keystrokes (VK_PACKET, which this service passes on).
-bool CTextService::InjectReplace(unsigned count, const std::u16string& text) {
+// Removes `count` characters before the caret and types `text`: Backspace
+// keystrokes, then - once the app has taken the last one - `text` as WM_CHAR
+// (PostTextAfterBackspace). Unicode keystrokes (VK_PACKET) lose their character
+// in IMM32 windows (Edit, RichEdit, Scintilla, Word: seen in the live test, D32),
+// and a WM_CHAR posted now would arrive before the Backspace.
+bool CTextService::InjectReplace(unsigned count, const std::u16string& text, unsigned sc) {
+    if (count == 0) return false;
+    PostTextAfterBackspace();  // an earlier replacement still waiting: deliver it first
     std::vector<INPUT> in;
     auto add = [&](WORD vk, WORD scan, DWORD flags) {
         INPUT i = {};
@@ -768,19 +785,28 @@ bool CTextService::InjectReplace(unsigned count, const std::u16string& text) {
         add(VK_BACK, static_cast<WORD>(MapVirtualKeyW(VK_BACK, MAPVK_VK_TO_VSC)), 0);
         add(VK_BACK, static_cast<WORD>(MapVirtualKeyW(VK_BACK, MAPVK_VK_TO_VSC)), KEYEVENTF_KEYUP);
     }
-    for (char16_t ch : text) {
-        add(0, ch, KEYEVENTF_UNICODE);
-        add(0, ch, KEYEVENTF_UNICODE | KEYEVENTF_KEYUP);
-    }
     injectedBackspaces_ += count;
     UINT sent = SendInput(static_cast<UINT>(in.size()), in.data(), sizeof(INPUT));
-    DBG("  injected %u backspace(s) + %u chars, sent %u/%u", count, (unsigned)text.size(), sent,
+    DBG("  injected %u backspace(s), %u chars to follow, sent %u/%u", count, (unsigned)text.size(), sent,
         (unsigned)in.size());
     if (sent != in.size()) {
         injectedBackspaces_ = 0;
         return false;
     }
+    afterBackspaceText_ = text;
+    afterBackspaceHwnd_ = GetFocus();
+    afterBackspaceSc_ = sc;
     return true;
+}
+
+void CTextService::PostTextAfterBackspace() {
+    if (afterBackspaceText_.empty()) return;
+    HWND h = afterBackspaceHwnd_;
+    for (char16_t ch : afterBackspaceText_)
+        PostMessageW(h, WM_CHAR, static_cast<WPARAM>(ch), 1 | (static_cast<LPARAM>(afterBackspaceSc_) << 16));
+    DBG("  posted %u chars after the backspace", (unsigned)afterBackspaceText_.size());
+    afterBackspaceText_.clear();
+    afterBackspaceHwnd_ = nullptr;
 }
 
 ITfContext* CTextService::FocusContext() const {
@@ -812,7 +838,7 @@ bool CTextService::WriteWithoutContext(ITfContext* ctx, const KeyInput& key) {
     if (!res.handled) return false;
     bool ok = true;
     if (res.deleteBefore) {
-        ok = InjectReplace(res.deleteBefore, res.text);
+        ok = InjectReplace(res.deleteBefore, res.text, key.sc);
     } else {
         for (char16_t ch : res.text)
             if (!PostMessageW(focus, WM_CHAR, static_cast<WPARAM>(ch), 1 | (static_cast<LPARAM>(key.sc) << 16)))
@@ -1132,7 +1158,7 @@ HRESULT CTextService::DoKey(TfEditCookie ec, ITfContext* ctx, const KeyInput& ke
                 del->SetText(ec, 0, L"", 0);
             SafeRelease(del);
         } else {
-            injected = InjectReplace(res.deleteBefore, res.text);
+            injected = InjectReplace(res.deleteBefore, res.text, key.sc);
         }
     }
     bool posted = false;

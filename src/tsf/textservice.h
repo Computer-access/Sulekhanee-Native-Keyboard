@@ -82,7 +82,14 @@ public:
 
     enum class WriteMode { Plain, Composition, WmChar };
     WriteMode ChooseWriteMode(bool shadowContext, bool chromium) const;
-    bool InjectReplace(unsigned count, const std::u16string& text);
+    bool InjectReplace(unsigned count, const std::u16string& text, unsigned sc);
+    // The text that replaces what our injected Backspaces remove: posted as WM_CHAR once
+    // the app has taken the last of them (a Unicode keystroke loses its character in
+    // IMM32 windows such as Edit, RichEdit, Scintilla and Word).
+    void PostTextAfterBackspace();
+    std::u16string afterBackspaceText_;
+    HWND afterBackspaceHwnd_ = nullptr;
+    unsigned afterBackspaceSc_ = 0;
     // D18: writes a key the engine handles without a TSF edit (no usable context,
     // or the edit session was refused), so it never reaches the keyboard layout.
     bool WriteWithoutContext(ITfContext* ctx, const sulekhani::KeyInput& key);
