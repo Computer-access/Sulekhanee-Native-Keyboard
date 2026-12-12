@@ -61,4 +61,4 @@ for _i, _l in enumerate(LANGUAGES, start=1):
 
 PRODUCT_NAME = "Sulekhanee Native Keyboard"
 PUBLISHER = "Computer Access group"
-VERSION = "3.6.4"  # a release tag must be V + this (the build checks it)
+VERSION = "3.6.5"  # a release tag must be V + this (the build checks it)
