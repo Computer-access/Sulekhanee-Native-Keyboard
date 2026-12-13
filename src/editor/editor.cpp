@@ -1735,6 +1735,41 @@ int RunSelfTest(const std::wstring& out) {
         probe("latin to kannada, select all", u"ªÀµÀð", u"ವರ್ಷ", true);
         probe("latin to latin", u"abc", u"xyz", false);
         probe("kannada to kannada", u"ಕಗ", u"ಖಘ", false);
+        probe("ascii to kannada", u"abc", u"ಖಘ", false);
+        probe("latin-1 to ascii", u"ªÀµ", u"xyz", false);
+        probe("kannada to ascii", u"ಕಗ", u"xyz", false);
+        LRESULT lang = SendMessageW(g_edit, EM_GETLANGOPTIONS, 0, 0);
+        snprintf(buf, sizeof buf, "INFO lang options 0x%08lX\r\n", static_cast<unsigned long>(lang));
+        log += buf;
+        SendMessageW(g_edit, EM_SETLANGOPTIONS, 0, lang & ~(IMF_AUTOFONT | IMF_AUTOFONTSIZEADJUST | IMF_DUALFONT));
+        probe("latin to kannada, no auto font", u"ªÀµÀð", u"ವರ್ಷ", false);
+        SendMessageW(g_edit, EM_SETLANGOPTIONS, 0, lang);
+        {
+            // the same through the Text Object Model's own range
+            SetAllText(u"ªÀµÀð");
+            IRichEditOle* ole = nullptr;
+            SendMessageW(g_edit, EM_GETOLEINTERFACE, 0, reinterpret_cast<LPARAM>(&ole));
+            static const GUID kTextDocument = {0x8CC497C0, 0xA1DF, 0x11CE, {0x80, 0x98, 0x00, 0xAA, 0x00, 0x47, 0xBE, 0x5D}};
+            void* doc = nullptr;
+            if (ole && SUCCEEDED(ole->QueryInterface(kTextDocument, &doc)) && doc) {
+                ITextDocument* d = static_cast<ITextDocument*>(doc);
+                ITextRange* r = nullptr;
+                if (SUCCEEDED(d->Range(0, TextLength(), &r)) && r) {
+                    BSTR b = SysAllocString(L"\u0CB5\u0CB0\u0CCD\u0CB7");
+                    HRESULT hr = r->SetText(b);
+                    SysFreeString(b);
+                    r->Release();
+                    snprintf(buf, sizeof buf, "INFO tom SetText 0x%08lX, text ", static_cast<unsigned long>(hr));
+                    log += std::string(buf) + HexOf(GetAllText(false)) + "\r\n";
+                    for (int step = 1; step <= 3 && SendMessageW(g_edit, EM_CANUNDO, 0, 0); ++step) {
+                        SendMessageW(g_edit, EM_UNDO, 0, 0);
+                        log += "  after undo " + std::to_string(step) + ": " + HexOf(GetAllText(false)) + "\r\n";
+                    }
+                }
+                d->Release();
+            }
+            if (ole) ole->Release();
+        }
     }
 
     // Replace all, then one Undo
