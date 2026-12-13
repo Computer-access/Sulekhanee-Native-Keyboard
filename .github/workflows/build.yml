@@ -50,6 +50,13 @@ jobs:
           MSYS2: ${{ steps.msys2.outputs.msys2-location }}
         run: build.cmd
 
+      - name: run_from_source.cmd builds the editor
+        shell: cmd
+        env:
+          MSYS2: ${{ steps.msys2.outputs.msys2-location }}
+          SULEKHANEE_NO_START: '1'
+        run: run_from_source.cmd --no-tests
+
       - name: Upload unsigned binaries
         id: binaries
         uses: actions/upload-artifact@v4

@@ -31,7 +31,7 @@ set "PATH=%PATH64%"
 "%GXX64%" -std=c++17 -Wall -Wextra -O1 -Isrc\engine -Igenerated tests\engine_test.cpp src\engine\engine.cpp src\engine\customkeys.cpp -o build\engine_test.exe || exit /b 1
 build\engine_test.exe || exit /b 1
 echo == Editor tests
-"%GXX64%" -std=c++17 -Wall -Wextra -O1 -Isrc\editor -Igenerated tests\editor_test.cpp src\editor\legacy.cpp src\editor\docx.cpp src\editor\textfile.cpp -o build\editor_test.exe || exit /b 1
+"%GXX64%" -std=c++17 -Wall -Wextra -O1 -Isrc\editor -Igenerated tests\editor_test.cpp src\editor\legacy.cpp src\editor\legacy_more.cpp src\editor\docx.cpp src\editor\textfile.cpp -o build\editor_test.exe || exit /b 1
 build\editor_test.exe || exit /b 1
 if /i "%~1"=="test" exit /b 0
 
@@ -107,7 +107,7 @@ set "PATH=%PATH64%"
 
 echo == Sulekhanee Editor (D34)
 "%MSYS2%\mingw64\bin\windres.exe" -Isrc\editor -Igenerated src\editor\editor.rc -O coff -o build\obj\x64\editor_res.o || exit /b 1
-"%GXX64%" -std=c++17 -O2 -Wall -Wextra -municode -mwindows -DUNICODE -D_UNICODE -D_WIN32_WINNT=0x0A00 -Isrc\editor -Isrc\engine -Igenerated src\editor\editor.cpp src\editor\legacy.cpp src\editor\docx.cpp src\editor\textfile.cpp src\engine\engine.cpp src\engine\customkeys.cpp build\obj\x64\editor_res.o -static -s -limm32 -lcomctl32 -lcomdlg32 -lshell32 -lole32 -loleaut32 -luser32 -lgdi32 -o build\SulekhaneeEditor.exe || exit /b 1
+"%GXX64%" -std=c++17 -O2 -Wall -Wextra -municode -mwindows -DUNICODE -D_UNICODE -D_WIN32_WINNT=0x0A00 -Isrc\editor -Isrc\engine -Igenerated src\editor\editor.cpp src\editor\legacy.cpp src\editor\legacy_more.cpp src\editor\docx.cpp src\editor\textfile.cpp src\engine\engine.cpp src\engine\customkeys.cpp build\obj\x64\editor_res.o -static -s -limm32 -lcomctl32 -lcomdlg32 -lshell32 -lole32 -loleaut32 -luuid -luser32 -lgdi32 -o build\SulekhaneeEditor.exe || exit /b 1
 rem the real window and text box, typing fed in as key messages (no screen reader needed)
 start "" /wait build\SulekhaneeEditor.exe --selftest build\editor_selftest.txt
 set "SELFTEST=%ERRORLEVEL%"

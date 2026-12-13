@@ -16,6 +16,7 @@ Open a command prompt in the project folder (or double-click the files):
 | `build_all.cmd` | everything below, with a log in `build\build_all.log` |
 | `build.cmd` | tables, unit tests, all DLLs (x64 + x86), smoke tests, settings program and Sulekhanee Editor (with its self-test) in `build\` |
 | `build.cmd test` | tables and unit tests only |
+| `run_from_source.cmd` | only Sulekhanee Editor: tables, its tests and self-test, then starts `build\SulekhaneeEditor.exe` (add a file name to open it; `--no-tests` to skip the tests) |
 | `build.cmd KN HI` | only the listed languages |
 | `build_installer.cmd` | `output\SulekhaneeNativeKeyboard-Setup-<version>.exe` |
 | `clean.cmd` | deletes `build\`, `output\` and generated files |
@@ -32,7 +33,7 @@ Building does not install anything. To try the keyboards, run the installer.
 | `src/engine/` | typing rule, pure C++17 (no Windows) |
 | `src/tsf/` | the TSF text service (one DLL per language) |
 | `src/settings/` | Sulekhanee Settings |
-| `src/editor/` | Sulekhanee Editor (D34): editor, Nudi / Baraha converter, .docx writer, encodings |
+| `src/editor/` | Sulekhanee Editor (D34, D35): editor, old-font converters (Nudi / Baraha; Kruti Dev, Bamini, Bijoy in `legacy_more*`), .docx writer, encodings |
 | `src/kbd/` | keyboard layout DLLs (MSKLC structures; tables in `generated/kbd_<id>.c`); `tests/kbd_check.c` reads a layout DLL (try it on Windows' own `kbdus.dll`) |
 | `installer/` | universal NSIS installer, language-list script |
 | `tests/` | unit, smoke and live tests |
