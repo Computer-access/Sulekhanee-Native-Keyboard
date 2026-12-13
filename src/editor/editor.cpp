@@ -375,9 +375,12 @@ void SetSel(LONG a, LONG b) {
     SendMessageW(g_edit, EM_EXSETSEL, 0, reinterpret_cast<LPARAM>(&cr));
 }
 
+// Replaces the selection as one Undo step (EM_REPLACESEL would record the removal and
+// the new text separately, and one Ctrl+Z would leave the text empty).
 void ReplaceSel(const std::u16string& text) {
     std::wstring w = W(text);
-    SendMessageW(g_edit, EM_REPLACESEL, TRUE, reinterpret_cast<LPARAM>(w.c_str()));
+    SETTEXTEX st = {ST_SELECTION | ST_KEEPUNDO | ST_UNICODE, 1200};
+    SendMessageW(g_edit, EM_SETTEXTEX, reinterpret_cast<WPARAM>(&st), reinterpret_cast<LPARAM>(w.c_str()));
 }
 
 void SetAllText(const std::u16string& text) {
@@ -1106,26 +1109,37 @@ bool SelectionMatches() {
                            -1, nullptr, nullptr, 0) == CSTR_EQUAL;
 }
 
+// All matches found first, then the whole text replaced once: one Undo step.
 void ReplaceAll() {
     if (!g_findWhat[0]) return;
     DWORD flags = (g_fr.Flags & (FR_MATCHCASE | FR_WHOLEWORD)) | FR_DOWN;
-    SendMessageW(g_edit, WM_SETREDRAW, FALSE, 0);
-    LONG cp = 0;
+    const LONG len = TextLength();
+    const std::u16string all = GetRange(0, len);
+    const std::u16string with = U(g_replaceWith);
+    std::u16string out;
+    LONG cp = 0, copied = 0;
     int count = 0;
-    size_t repLen = wcslen(g_replaceWith);
     for (;;) {
         FINDTEXTEXW ft = {};
         ft.lpstrText = g_findWhat;
         ft.chrg = {cp, -1};
         LRESULT pos = SendMessageW(g_edit, EM_FINDTEXTEXW, flags, reinterpret_cast<LPARAM>(&ft));
-        if (pos < 0) break;
-        SetSel(ft.chrgText.cpMin, ft.chrgText.cpMax);
-        SendMessageW(g_edit, EM_REPLACESEL, TRUE, reinterpret_cast<LPARAM>(g_replaceWith));
-        cp = ft.chrgText.cpMin + static_cast<LONG>(repLen);
+        if (pos < 0 || ft.chrgText.cpMax <= ft.chrgText.cpMin) break;
+        out += all.substr(static_cast<size_t>(copied), static_cast<size_t>(ft.chrgText.cpMin - copied));
+        out += with;
+        copied = cp = ft.chrgText.cpMax;
         ++count;
     }
-    SendMessageW(g_edit, WM_SETREDRAW, TRUE, 0);
-    InvalidateRect(g_edit, nullptr, TRUE);
+    if (count > 0) {
+        out += all.substr(static_cast<size_t>(copied));
+        CHARRANGE keep = GetSel();
+        SendMessageW(g_edit, EM_STOPGROUPTYPING, 0, 0);
+        SetSel(0, -1);
+        ReplaceSel(out);
+        SendMessageW(g_edit, EM_STOPGROUPTYPING, 0, 0);
+        LONG n = TextLength();
+        SetSel(std::min(keep.cpMin, n), std::min(keep.cpMin, n));
+    }
     Tell(std::to_wstring(count) + (count == 1 ? L" replacement" : L" replacements"));
 }
 
@@ -1156,9 +1170,7 @@ void OnFindMessage(FINDREPLACEW* fr) {
     if (fr->Flags & FR_FINDNEXT) {
         FindNext((fr->Flags & FR_DOWN) != 0, false);
     } else if (fr->Flags & FR_REPLACE) {
-        if (SelectionMatches()) {
-            SendMessageW(g_edit, EM_REPLACESEL, TRUE, reinterpret_cast<LPARAM>(g_replaceWith));
-        }
+        if (SelectionMatches()) ReplaceSel(U(g_replaceWith));
         FindNext(true, false);
     } else if (fr->Flags & FR_REPLACEALL) {
         ReplaceAll();
@@ -1663,6 +1675,17 @@ int RunSelfTest(const std::wstring& out) {
     expect("Nudi to Unicode", GetAllText(false), u"ವರ್ಷ");
     SendMessageW(g_edit, EM_UNDO, 0, 0);
     expect("Undo of the conversion", GetAllText(false), u"ªÀµÀð");
+
+    // Replace all, then one Undo
+    SetAllText(u"\u0C95 b \u0C95");
+    lstrcpynW(g_findWhat, L"\u0C95", 256);
+    lstrcpynW(g_replaceWith, L"\u0C96\u0CBE", 256);
+    g_fr.Flags = FR_DOWN;
+    ReplaceAll();
+    expect("Replace all", GetAllText(false), u"\u0C96\u0CBE b \u0C96\u0CBE");
+    SendMessageW(g_edit, EM_UNDO, 0, 0);
+    expect("Undo of replace all", GetAllText(false), u"\u0C95 b \u0C95");
+    g_findWhat[0] = g_replaceWith[0] = 0;
 
     // saving: UTF-8, CR LF line ends
     wchar_t tmp[MAX_PATH];
