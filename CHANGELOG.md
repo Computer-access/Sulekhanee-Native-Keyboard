@@ -1,9 +1,21 @@
 # Changelog
 
-All notable changes to Sulekhanee Native Keyboard. Decisions D1-D33 are in
+All notable changes to Sulekhanee Native Keyboard. Decisions D1-D34 are in
 [docs/DECISIONS.md](docs/DECISIONS.md).
 
-## 3.6.5 - unreleased
+## 3.7.0 - unreleased
+### Added
+- **Sulekhanee Editor** (Start menu, Sulekhanee Native Keyboard): a text editor for every
+  Sulekhanee language, for screen reader users and sighted users (D34).
+  - Its own keys and settings: F12 switches English and your language inside the editor,
+    Ctrl+F12 goes through all 13 languages. It does not use or change the keyboards
+    installed in Windows, and no key works outside its window.
+  - Nudi / Baraha (ASCII / ANSI) Kannada to Unicode, for pasted text or a whole file.
+  - Export to Word (.docx), print, Find / Replace, Go to, encodings, word count, zoom, font,
+    word wrap, recent files, digits to 0-9 or to the language's digits.
+  - Change a key for the editor only: Language, Change my keys.
+
+## 3.6.5 - released in 3.7.0
 ### Fixed
 - Sulekhanee Settings no longer freezes while Windows reads or saves the language
   settings (this takes a few seconds). The window keeps responding, so a screen reader

@@ -1,4 +1,4 @@
-# Builds all keyboards, the settings program and the installer on Windows.
+# Builds all keyboards, the settings program, Sulekhanee Editor and the installer on Windows.
 # Code signing (optional, free for open source): SignPath Foundation, see docs/SIGNING.md.
 # It runs only when the repository variable SIGNPATH_ORGANIZATION_ID is set.
 # A tag v* (for example v0.2.0) publishes a GitHub release with the installer.
@@ -58,6 +58,7 @@ jobs:
           path: |
             build/SULEKHANEE_*.dll
             build/SulekhaneeSettings.exe
+            build/SulekhaneeEditor.exe
             build/kbd/
 
       - name: Sign binaries (SignPath)

@@ -211,6 +211,57 @@ Now: nothing writes a Sulekhanee KLID into Substitutes (HKCU or the sign-in scre
 HKU\.DEFAULT); installer, langlist.ps1 and Settings set such an entry back to 00000409.
 Takes effect at the next sign-in.
 
+## D34. Sulekhanee Editor: an editor with its own keys and settings (developer 2026-12-13)
+The developer asked (in Kannada) for a "Sulekhanee Editor": every language can be typed in
+it; ASCII to Unicode and ANSI to Unicode converters; export to Word (.docx); the features of
+Notepad and Baraha Pad; usable by blind and sighted users; its settings belong to it alone and
+have nothing to do with the language DLLs installed for all of Windows; whichever language is
+chosen, no key may clash with other programs; and its window must never be disabled or
+hidden, however many other programs are open. C or C++, chosen for speed and accuracy.
+- One C++17 program, `SulekhaneeEditor.exe` (`src/editor`), with a RichEdit 5 text box in
+  plain text mode (what WordPad uses; NVDA, JAWS and Narrator read it like Notepad).
+- It types with its own copy of the typing engine (`src/engine`, the same tables): keys
+  pressed in its text box, and in its Find / Replace boxes, are turned into text in the
+  message loop, before Windows' keyboard sees them. The text before the caret is read from
+  the box itself, so matras are always right (D11). Letters arrive as WM_CHAR, as from a
+  keyboard, so screen readers echo them. While an editor language is on, Windows' keyboards
+  and input methods are switched off for these boxes only (ImmAssociateContextEx), so the
+  installed Sulekhanee keyboards (or any other) cannot type over the editor's letters.
+- English is typed with the editor's own US English keys by default (settable: the Windows
+  keyboard that is on). So a Kannada layout that is on in Windows does not type in English
+  mode either.
+- No system-wide hot key, no keyboard hook, no change to Windows' language list: F12
+  (settable: F11, F9, F8, Ctrl+Space, none) switches English and the last language,
+  Ctrl+F12 / Ctrl+Shift+F12 go through all languages, all only inside the editor window.
+  AltGr (right Alt) letters the layout does not have type nothing and do not open the menu.
+- Own settings: `%APPDATA%\Sulekhanee\Editor\editor.ini`. Own key changes per language:
+  `%APPDATA%\Sulekhanee\Editor\keys_<ID>.txt`, the same format as Edit layout (D21);
+  Language, Change my keys opens the file in a new editor window, and saving it changes the
+  keys at once. The keyboards' own files (`%APPDATA%\Sulekhanee\keys_<ID>.txt`) are not used.
+- "ASCII" and "ANSI" Kannada: Nudi and Baraha (BRH) fonts store Kannada as Latin letters of
+  one shared encoding. Tools, Nudi / Baraha text to Unicode converts the selection or the
+  whole text (one Undo step); File, Open Nudi or Baraha file converts a whole file into a new
+  document. Port of ASCII2Unicode by Aravinda VK (GPL-3.0-or-later, the same licence),
+  `src/editor/legacy*`. Other legacy fonts (Kruti Dev, Shree-Lipi...) are not converted yet.
+- Export to Word writes a .docx itself (`src/editor/docx.cpp`, no Office needed): one
+  paragraph per line, the editor's font and size, the language set for the Indic text.
+- Notepad features: New, New window, Open, Save, Save as, encodings (UTF-8, UTF-8 BOM,
+  UTF-16 LE/BE, ANSI with a warning before letters are lost), recent files, Print, Undo/Redo,
+  Find / Replace / Go to, Time/Date, Word wrap, Font, Zoom, status bar (line, column,
+  language, encoding, zoom), word count, digits to 0-9 or to the language's digits, drag and
+  drop, command line file.
+- The window: an ordinary top-level window with its own taskbar button, never owned by
+  another program's window; message boxes and dialogs belong to it; nothing runs long enough
+  to stop it from responding. View, Always on top keeps it above other windows (off by default).
+- Speech: language changes, saves and replacements are said through a UI Automation
+  notification and shown in the status bar; Ctrl+Shift+W says line, column and language.
+- `build.cmd` runs `tests/editor_test.cpp` (converter, encodings, .docx) and the editor's
+  `--selftest` (the real window and text box with key messages fed in).
+- Undo: a conversion, Replace or Replace all goes in as one replacement (`EM_SETTEXTEX`
+  with `ST_SELECTION | ST_KEEPUNDO`), so one Ctrl+Z takes it back. RichEdit's automatic
+  font choice is switched off for that moment: when it chose a font for Kannada that
+  replaced Latin text, Ctrl+Z emptied the document on the CI's Windows.
+
 ## D33. Curly quotes in Kannada; avagraha after आ (developer 2026-12-07)
 The developer changed `kn.tsv` (` = ‘ “, ' = ’ ”, as in Sanskrit) and `sa.tsv` (avagraha
 also after आ and ा). With that no key typed the plain ` ~ ' " any more, so they were put
