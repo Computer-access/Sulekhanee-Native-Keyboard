@@ -3,7 +3,22 @@
 All notable changes to Sulekhanee Native Keyboard. Decisions D1-D33 are in
 [docs/DECISIONS.md](docs/DECISIONS.md).
 
-## 3.6.4 - unreleased
+## 3.6.5 - unreleased
+### Fixed
+- Sulekhanee Settings no longer freezes while Windows reads or saves the language
+  settings (this takes a few seconds). The window keeps responding, so a screen reader
+  can still read it; OK, Apply and Edit layout wait until the work is done, and the
+  status line says what is happening. Before, the window did not respond at all, and
+  "Reading the current settings..." was never shown.
+- A result message (Settings saved, or an error) that arrives while the window is in the
+  background now waits until you come back to the window, and the taskbar button
+  flashes. Before, it could stay hidden behind other windows and lock the settings window.
+- Error messages from Windows are shown in the right characters (they were read as the
+  wrong code page).
+- Settings works when it is installed in a folder whose name has an apostrophe.
+- Changelog: 3.6.0 to 3.6.4 were released together as 3.6.4 on 2026-12-09.
+
+## 3.6.4 - 2026-12-09
 ### Fixed
 - Pressing . twice gave no ॥ in Word, Notepad++, Edit and RichEdit boxes (Notebook
   Library and many other programs): the । was removed but the ॥ never arrived. The same
@@ -12,7 +27,7 @@ All notable changes to Sulekhanee Native Keyboard. Decisions D1-D33 are in
   the Backspace as an ordinary character. (Windows 11 Notepad was not affected.)
 - Live tests: the full-stop key is typed correctly, and there are runs for । and ॥.
 
-## 3.6.3 - unreleased
+## 3.6.3 - released in 3.6.4
 ### Changed (D33)
 - Kannada: ` and ' type curly quotes ‘ “ ’ ” (as Sanskrit); the plain ` ~ ' " are on
   Caps Lock of the same keys. Sanskrit: plain ' " on Caps Lock+', ` on Caps Lock+Shift+`.
@@ -21,7 +36,7 @@ All notable changes to Sulekhanee Native Keyboard. Decisions D1-D33 are in
 - `build.cmd` stopped with a failed test after the Kannada quote keys were changed (the
   test still expected the old ` key).
 
-## 3.6.2 - unreleased
+## 3.6.2 - released in 3.6.4
 ### Changed (D32)
 - Sanskrit, Hindi, Marathi, Konkani, and also Bengali, Assamese, Odia and Punjabi (their
   . key types । too): the . key types । and, pressed again right after it, turns it into ॥. Sanskrit: Shift+. now types > (it typed ॥); ॥ is also on
@@ -30,7 +45,7 @@ All notable changes to Sulekhanee Native Keyboard. Decisions D1-D33 are in
 - Keyboard files: a `[combinations]` section (a key pressed right after given characters
   replaces them), read by the typing engine.
 
-## 3.6.1 - unreleased
+## 3.6.1 - released in 3.6.4
 ### Changed (D31)
 - Sanskrit: Shift+X types the nukta ़ (x = ष, Shift+X = ़); the vowel ऌ / ॢ moved to
   Shift+Z. The \ key types ॐ; ZWJ moved to Caps Lock+\, the backslash to
@@ -40,7 +55,7 @@ All notable changes to Sulekhanee Native Keyboard. Decisions D1-D33 are in
 - Keyboard files: clearer comments at the top; `python tools\layoutfile.py format`
   writes them in the standard form.
 
-## 3.6.0 - unreleased
+## 3.6.0 - released in 3.6.4
 ### Changed
 - Installer: the keyboards are a list with check boxes on each page instead of 13 check
   boxes in two columns: arrow keys move, Space ticks, a row says "installed" for an

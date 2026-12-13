@@ -36,6 +36,19 @@ struct State {
 
 State g_loaded;
 
+// Reading and saving run PowerShell, which takes seconds; both run on a worker thread so the
+// window keeps responding (screen readers, Alt+Tab) while Windows works.
+const UINT WM_APP_LOADED = WM_APP + 1;   // lParam: State* (new), the result of LoadState
+const UINT WM_APP_SAVED = WM_APP + 2;    // lParam: SaveJob* (new)
+const UINT WM_APP_NOTICE = WM_APP + 3;   // show the message that waited for the window to be active
+
+bool g_loading = false;
+bool g_saving = false;
+State g_pending;                         // what is being saved
+bool g_closeAfterSave = false;           // OK (close) or Apply (stay open)
+std::wstring g_noticeText;               // a message that waits until the window is active again
+UINT g_noticeType = 0;
+
 bool EqualsNoCase(const std::wstring& a, const std::wstring& b) {
     return CompareStringOrdinal(a.c_str(), -1, b.c_str(), -1, TRUE) == CSTR_EQUAL;
 }
@@ -47,6 +60,25 @@ std::wstring Base64Utf16(const std::wstring& s) {
     std::wstring out(cch, L'\0');
     CryptBinaryToStringW(data, len, CRYPT_STRING_BASE64 | CRYPT_STRING_NOCRLF, &out[0], &cch);
     out.resize(cch);
+    return out;
+}
+
+// PowerShell writes to a pipe in the OEM code page.
+std::wstring FromOem(const std::string& s) {
+    if (s.empty()) return L"";
+    int n = MultiByteToWideChar(CP_OEMCP, 0, s.data(), static_cast<int>(s.size()), nullptr, 0);
+    std::wstring w(n > 0 ? n : 0, L'\0');
+    if (n > 0) MultiByteToWideChar(CP_OEMCP, 0, s.data(), static_cast<int>(s.size()), &w[0], n);
+    return w;
+}
+
+// Text inside a single-quoted PowerShell string ('' stands for ').
+std::wstring PsQuote(const std::wstring& s) {
+    std::wstring out;
+    for (wchar_t c : s) {
+        out += c;
+        if (c == L'\'') out += L'\'';
+    }
     return out;
 }
 
@@ -206,8 +238,10 @@ State ReadDialog(HWND dlg) {
     return s;
 }
 
+// Saves what is quick (registry) and puts the PowerShell part, if any, in *script.
 // Returns an error message, or empty on success.
-std::wstring Apply(HWND dlg, const State& s) {
+std::wstring Apply(const State& s, std::wstring* script) {
+    script->clear();
     if (s.langHotkey == s.layoutHotkey && s.langHotkey != 3)
         return L"The two switching keys must be different.";
 
@@ -270,7 +304,7 @@ std::wstring Apply(HWND dlg, const State& s) {
               L"} }\n";
         // D25: an added Sulekhanee keyboard becomes its language's default (Alt+Shift),
         // also when the language already has another keyboard (InScript...)
-        ps += L"$cs = '" + ProgramDir() + L"\\tsfdefault.cs'\n"
+        ps += L"$cs = '" + PsQuote(ProgramDir()) + L"\\tsfdefault.cs'\n"
               L"if (Test-Path $cs) { try { Add-Type -Path $cs\n"
               L"  foreach ($t in $todo) { if ($t[0] -eq 'add' -and $t[3] -match "
               L"'^([0-9A-Fa-f]{4}):(\\{[0-9A-Fa-f-]{36}\\})(\\{[0-9A-Fa-f-]{36}\\})$') {\n"
@@ -287,15 +321,56 @@ std::wstring Apply(HWND dlg, const State& s) {
         else
             ps += L"Set-WinDefaultInputMethodOverride -InputTip '" + s.defaultTip + L"'\n";
     }
-    if (listChanged || s.perApp != g_loaded.perApp || !EqualsNoCase(s.defaultTip, g_loaded.defaultTip)) {
-        SetDlgItemTextW(dlg, IDC_STATUS, L"Saving language settings...");
-        std::string out;
-        if (RunPowerShell(ps, &out) != 0) {
-            std::wstring w(out.begin(), out.end());
-            return L"Windows did not accept the language settings:\n" + w.substr(0, 400);
-        }
-    }
+    if (listChanged || s.perApp != g_loaded.perApp || !EqualsNoCase(s.defaultTip, g_loaded.defaultTip)) *script = ps;
     return L"";
+}
+
+struct SaveJob {
+    HWND dlg;
+    std::wstring script;
+    std::string out;
+    int code = -1;
+};
+
+DWORD WINAPI SaveThread(LPVOID p) {
+    SaveJob* job = static_cast<SaveJob*>(p);
+    job->code = RunPowerShell(job->script, &job->out);
+    if (!PostMessageW(job->dlg, WM_APP_SAVED, 0, reinterpret_cast<LPARAM>(job))) delete job;
+    return 0;
+}
+
+DWORD WINAPI LoadThread(LPVOID p) {
+    HWND dlg = static_cast<HWND>(p);
+    State* s = new State(LoadState());
+    if (!PostMessageW(dlg, WM_APP_LOADED, 0, reinterpret_cast<LPARAM>(s))) delete s;
+    return 0;
+}
+
+// OK, Apply and Edit layout wait while settings are read or saved. Focus never stays on a
+// disabled button (a screen reader would then say nothing); it moves to Cancel.
+void SetBusy(HWND dlg, bool busy) {
+    HWND focus = GetFocus();
+    for (int id : {IDOK, IDC_APPLY, IDC_MYKEYS}) {
+        HWND c = GetDlgItem(dlg, id);
+        if (busy && c == focus) SendMessageW(dlg, WM_NEXTDLGCTL, reinterpret_cast<WPARAM>(GetDlgItem(dlg, IDCANCEL)), TRUE);
+        EnableWindow(c, !busy);
+    }
+}
+
+// A message box shown while the window is in the background can stay hidden behind other
+// windows and block this one. So it waits until the window is active; the taskbar button flashes.
+void Notice(HWND dlg, const std::wstring& text, UINT type) {
+    if (GetForegroundWindow() == dlg) {
+        MessageBoxW(dlg, text.c_str(), L"Sulekhanee Settings", type);
+        return;
+    }
+    g_noticeText = text;
+    g_noticeType = type;
+    FLASHWINFO fi = {};
+    fi.cbSize = sizeof(fi);
+    fi.hwnd = dlg;
+    fi.dwFlags = FLASHW_ALL | FLASHW_TIMERNOFG;
+    FlashWindowEx(&fi);
 }
 
 void OpenHelp(HWND dlg) {
@@ -309,48 +384,121 @@ void OpenHelp(HWND dlg) {
                     L"Sulekhanee Settings", MB_ICONINFORMATION);
 }
 
-bool Save(HWND dlg) {
+void Saved(HWND dlg) {
+    g_loaded = g_pending;
+    SetDlgItemTextW(dlg, IDC_STATUS, L"Saved. Apps that are already open use the new output mode after a restart.");
+    if (g_closeAfterSave)
+        EndDialog(dlg, IDOK);
+    else
+        Notice(dlg, L"Settings saved.", MB_ICONINFORMATION);
+}
+
+// Starts saving; OK closes the window when saving has worked.
+void Save(HWND dlg, bool close) {
+    if (g_loading || g_saving) return;
     State s = ReadDialog(dlg);
-    HCURSOR old = SetCursor(LoadCursor(nullptr, IDC_WAIT));
-    std::wstring err = Apply(dlg, s);
-    SetCursor(old);
+    std::wstring script;
+    std::wstring err = Apply(s, &script);
     if (!err.empty()) {
         SetDlgItemTextW(dlg, IDC_STATUS, L"");
         MessageBoxW(dlg, err.c_str(), L"Sulekhanee Settings", MB_ICONWARNING);
-        return false;
+        return;
     }
-    g_loaded = s;
-    SetDlgItemTextW(dlg, IDC_STATUS, L"Saved. Apps that are already open use the new output mode after a restart.");
-    return true;
+    g_pending = s;
+    g_closeAfterSave = close;
+    if (script.empty()) {
+        Saved(dlg);
+        return;
+    }
+    SaveJob* job = new SaveJob;
+    job->dlg = dlg;
+    job->script = script;
+    HANDLE t = CreateThread(nullptr, 0, SaveThread, job, 0, nullptr);
+    if (!t) {
+        delete job;
+        MessageBoxW(dlg, L"Could not start saving the language settings.", L"Sulekhanee Settings", MB_ICONWARNING);
+        return;
+    }
+    CloseHandle(t);
+    g_saving = true;
+    SetBusy(dlg, true);
+    SetDlgItemTextW(dlg, IDC_STATUS, L"Saving language settings...");
 }
 
-INT_PTR CALLBACK DlgProc(HWND dlg, UINT msg, WPARAM wp, LPARAM) {
+INT_PTR CALLBACK DlgProc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp) {
     switch (msg) {
     case WM_INITDIALOG: {
         std::wstring title = L"Sulekhanee Native Keyboard Settings ";
         title += kVersion;
         SetWindowTextW(dlg, title.c_str());
         SetDlgItemTextW(dlg, IDC_STATUS, L"Reading the current settings...");
-        g_loaded = LoadState();
+        HANDLE t = CreateThread(nullptr, 0, LoadThread, dlg, 0, nullptr);
+        if (t) {
+            CloseHandle(t);
+            g_loading = true;
+            SetBusy(dlg, true);
+        } else {
+            g_loaded = LoadState();
+            FillDialog(dlg, g_loaded);
+            SetDlgItemTextW(dlg, IDC_STATUS, L"");
+        }
+        return TRUE;
+    }
+    case WM_APP_LOADED: {
+        State* s = reinterpret_cast<State*>(lp);
+        g_loaded = *s;
+        delete s;
+        g_loading = false;
         FillDialog(dlg, g_loaded);
+        SetBusy(dlg, false);
         SetDlgItemTextW(dlg, IDC_STATUS, L"");
         return TRUE;
     }
+    case WM_APP_SAVED: {
+        SaveJob* job = reinterpret_cast<SaveJob*>(lp);
+        int code = job->code;
+        std::wstring out = FromOem(job->out);
+        delete job;
+        g_saving = false;
+        SetBusy(dlg, false);
+        if (code != 0) {
+            SetDlgItemTextW(dlg, IDC_STATUS, L"");
+            Notice(dlg, L"Windows did not accept the language settings:\n" + out.substr(0, 400), MB_ICONWARNING);
+        } else {
+            Saved(dlg);
+        }
+        return TRUE;
+    }
+    case WM_ACTIVATE:
+        if (LOWORD(wp) != WA_INACTIVE && !g_noticeText.empty()) PostMessageW(dlg, WM_APP_NOTICE, 0, 0);
+        break;
+    case WM_APP_NOTICE:
+        if (!g_noticeText.empty()) {
+            std::wstring text = g_noticeText;
+            g_noticeText.clear();
+            MessageBoxW(dlg, text.c_str(), L"Sulekhanee Settings", g_noticeType);
+        }
+        return TRUE;
     case WM_COMMAND:
         switch (LOWORD(wp)) {
         case IDOK:
-            if (Save(dlg)) EndDialog(dlg, IDOK);
+            Save(dlg, true);
             return TRUE;
         case IDC_APPLY:
-            if (Save(dlg)) MessageBoxW(dlg, L"Settings saved.", L"Sulekhanee Settings", MB_ICONINFORMATION);
+            Save(dlg, false);
             return TRUE;
         case IDC_HELPBTN:
             OpenHelp(dlg);
             return TRUE;
         case IDC_MYKEYS:
-            ShowMyKeys(dlg, g_loaded.installed);  // D21
+            if (!g_loading && !g_saving) ShowMyKeys(dlg, g_loaded.installed);  // D21
             return TRUE;
         case IDCANCEL:
+            // closing while Windows is still saving would leave it half done without telling
+            if (g_saving) {
+                SetDlgItemTextW(dlg, IDC_STATUS, L"Saving language settings... Please wait, the window closes or shows the result when Windows is done.");
+                return TRUE;
+            }
             EndDialog(dlg, IDCANCEL);
             return TRUE;
         }
