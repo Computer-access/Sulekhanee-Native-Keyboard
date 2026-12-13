@@ -384,6 +384,7 @@ void SetAllText(const std::u16string& text) {
     std::wstring w = W(text);
     SETTEXTEX st = {ST_DEFAULT, 1200};  // ST_DEFAULT also empties the undo list
     SendMessageW(g_edit, EM_SETTEXTEX, reinterpret_cast<WPARAM>(&st), reinterpret_cast<LPARAM>(w.c_str()));
+    SendMessageW(g_edit, EM_EMPTYUNDOBUFFER, 0, 0);  // Undo never empties a newly opened document
     SendMessageW(g_edit, EM_SETMODIFY, FALSE, 0);
     SetSel(0, 0);
 }
@@ -776,18 +777,45 @@ bool HandleTypingKey(const MSG& m) {
         if (m.hwnd != g_lastHwnd || caret != g_lastCaret) e->Reset();
         sulekhani::KeyResult r = e->OnKey(key, before);
         if (r.handled) {
+            std::u16string text = r.text;
             if (r.deleteBefore > 0) {
                 DWORD from = caret >= r.deleteBefore ? caret - r.deleteBefore : 0;
-                if (kind == Box::Rich)
-                    SetSel(static_cast<LONG>(from), static_cast<LONG>(caret));
-                else
+                DWORD selFrom = from;
+                if (kind == Box::Rich) {
+                    // RichEdit keeps a selection out of the middle of a letter cluster (it
+                    // would select the whole of ಕೃ to replace only ೃ). Whatever it selected
+                    // before the part to replace is written again in front of the new text.
+                    // So: the nearest start at or before `from` that RichEdit keeps as it is.
+                    LONG start = static_cast<LONG>(from);
+                    const LONG lowest = start > 8 ? start - 8 : 0;
+                    for (;; --start) {
+                        SetSel(start, static_cast<LONG>(caret));
+                        CHARRANGE got = GetSel();
+                        if (got.cpMax == static_cast<LONG>(caret) && got.cpMin <= static_cast<LONG>(from)) {
+                            start = got.cpMin;
+                            break;
+                        }
+                        if (start <= lowest) {
+                            start = -1;
+                            break;
+                        }
+                    }
+                    if (start < 0) {  // cannot replace exactly: leave the text alone
+                        g_lastHwnd = nullptr;
+                        SetSel(static_cast<LONG>(caret), static_cast<LONG>(caret));
+                        return true;
+                    }
+                    selFrom = static_cast<DWORD>(start);
+                    if (selFrom < from) text = GetRange(start, static_cast<LONG>(from)) + text;
+                } else {
                     SendMessageW(m.hwnd, EM_SETSEL, from, caret);
-                if (r.text.empty()) SendMessageW(m.hwnd, EM_REPLACESEL, TRUE, reinterpret_cast<LPARAM>(L""));
-                caret = from;
+                }
+                if (text.empty()) SendMessageW(m.hwnd, EM_REPLACESEL, TRUE, reinterpret_cast<LPARAM>(L""));
+                caret = selFrom;
             }
-            PostText(m.hwnd, r.text, key.sc);
+            PostText(m.hwnd, text, key.sc);
             g_lastHwnd = m.hwnd;
-            g_lastCaret = caret + static_cast<DWORD>(r.text.size());
+            g_lastCaret = caret + static_cast<DWORD>(text.size());
             if (altGr && rAlt) g_eatAltUp = true;
             return true;
         }
@@ -1275,8 +1303,10 @@ bool TransformSelection(F f, const wchar_t* what) {
         Tell(std::wstring(L"Nothing to change in the ") + (all ? L"document" : L"selection"));
         return false;
     }
+    SendMessageW(g_edit, EM_STOPGROUPTYPING, 0, 0);  // one Undo step of its own
     SetSel(sel.cpMin, sel.cpMax);
     ReplaceSel(out);
+    SendMessageW(g_edit, EM_STOPGROUPTYPING, 0, 0);
     if (!all) SetSel(sel.cpMin, sel.cpMin + static_cast<LONG>(out.size()));
     Tell(std::wstring(what) + (all ? L" in the whole document" : L" in the selection") + L". Ctrl+Z undoes it.");
     return true;
