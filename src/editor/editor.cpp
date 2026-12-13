@@ -383,6 +383,8 @@ void SetSel(LONG a, LONG b) {
 // Text Object Model. RichEdit otherwise can record a replacement as a deletion and an
 // insertion, or add a font change of its own when new script text arrives, and one Ctrl+Z
 // would then take back only part of it.
+HRESULT g_lastEditCollection = S_FALSE;  // the last BeginEditCollection result, for the self-test log
+
 class UndoGroup {
 public:
     UndoGroup() {
@@ -392,7 +394,8 @@ public:
             void* doc = nullptr;
             if (SUCCEEDED(ole->QueryInterface(kTextDocument, &doc)) && doc) {
                 doc_ = static_cast<ITextDocument*>(doc);
-                if (FAILED(doc_->BeginEditCollection())) {
+                g_lastEditCollection = doc_->BeginEditCollection();
+                if (FAILED(g_lastEditCollection)) {
                     doc_->Release();
                     doc_ = nullptr;
                 }
@@ -1712,6 +1715,27 @@ int RunSelfTest(const std::wstring& out) {
     expect("Nudi to Unicode", GetAllText(false), u"ವರ್ಷ");
     SendMessageW(g_edit, EM_UNDO, 0, 0);
     expect("Undo of the conversion", GetAllText(false), u"ªÀµÀð");
+    {
+        // INFO lines: how the text box records a replacement, for when the line above fails
+        char buf[160];
+        auto probe = [&](const char* name, const std::u16string& from, const std::u16string& to, bool selectAll) {
+            SetAllText(from);
+            LONG len = TextLength();
+            if (selectAll) SetSel(0, -1); else SetSel(0, len);
+            ReplaceSel(to);
+            snprintf(buf, sizeof buf, "INFO %s: length %ld, edit collection 0x%08lX, text ", name, static_cast<long>(len),
+                     static_cast<unsigned long>(g_lastEditCollection));
+            log += std::string(buf) + HexOf(GetAllText(false)) + "\r\n";
+            for (int step = 1; step <= 3 && SendMessageW(g_edit, EM_CANUNDO, 0, 0); ++step) {
+                SendMessageW(g_edit, EM_UNDO, 0, 0);
+                log += "  after undo " + std::to_string(step) + ": " + HexOf(GetAllText(false)) + "\r\n";
+            }
+        };
+        probe("latin to kannada", u"ªÀµÀð", u"ವರ್ಷ", false);
+        probe("latin to kannada, select all", u"ªÀµÀð", u"ವರ್ಷ", true);
+        probe("latin to latin", u"abc", u"xyz", false);
+        probe("kannada to kannada", u"ಕಗ", u"ಖಘ", false);
+    }
 
     // Replace all, then one Undo
     SetAllText(u"\u0C95 b \u0C95");
