@@ -257,6 +257,10 @@ hidden, however many other programs are open. C or C++, chosen for speed and acc
   notification and shown in the status bar; Ctrl+Shift+W says line, column and language.
 - `build.cmd` runs `tests/editor_test.cpp` (converter, encodings, .docx) and the editor's
   `--selftest` (the real window and text box with key messages fed in).
+- Undo: a conversion, Replace or Replace all goes in as one replacement (`EM_SETTEXTEX`
+  with `ST_SELECTION | ST_KEEPUNDO`), so one Ctrl+Z takes it back. RichEdit's automatic
+  font choice is switched off for that moment: when it chose a font for Kannada that
+  replaced Latin text, Ctrl+Z emptied the document on the CI's Windows.
 
 ## D33. Curly quotes in Kannada; avagraha after आ (developer 2026-12-07)
 The developer changed `kn.tsv` (` = ‘ “, ' = ’ ”, as in Sanskrit) and `sa.tsv` (avagraha

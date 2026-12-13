@@ -17,8 +17,6 @@
 #include <commdlg.h>
 #include <imm.h>
 #include <richedit.h>
-#include <richole.h>
-#include <tom.h>
 #include <shellapi.h>
 
 #include <algorithm>
@@ -379,48 +377,18 @@ void SetSel(LONG a, LONG b) {
 
 // Replaces the selection as one Undo step (EM_REPLACESEL would record the removal and
 // the new text separately, and one Ctrl+Z would leave the text empty).
-// Groups every change made while it lives into one Undo step, through the text box's own
-// Text Object Model. RichEdit otherwise can record a replacement as a deletion and an
-// insertion, or add a font change of its own when new script text arrives, and one Ctrl+Z
-// would then take back only part of it.
-HRESULT g_lastEditCollection = S_FALSE;  // the last BeginEditCollection result, for the self-test log
-
-class UndoGroup {
-public:
-    UndoGroup() {
-        IRichEditOle* ole = nullptr;
-        if (SendMessageW(g_edit, EM_GETOLEINTERFACE, 0, reinterpret_cast<LPARAM>(&ole)) && ole) {
-            static const GUID kTextDocument = {0x8CC497C0, 0xA1DF, 0x11CE, {0x80, 0x98, 0x00, 0xAA, 0x00, 0x47, 0xBE, 0x5D}};
-            void* doc = nullptr;
-            if (SUCCEEDED(ole->QueryInterface(kTextDocument, &doc)) && doc) {
-                doc_ = static_cast<ITextDocument*>(doc);
-                g_lastEditCollection = doc_->BeginEditCollection();
-                if (FAILED(g_lastEditCollection)) {
-                    doc_->Release();
-                    doc_ = nullptr;
-                }
-            }
-            ole->Release();
-        }
-    }
-    ~UndoGroup() {
-        if (doc_) {
-            doc_->EndEditCollection();
-            doc_->Release();
-        }
-    }
-    UndoGroup(const UndoGroup&) = delete;
-    UndoGroup& operator=(const UndoGroup&) = delete;
-
-private:
-    ITextDocument* doc_ = nullptr;
-};
-
+// One Undo step. EM_REPLACESEL would record the deletion and the insertion as two steps.
+// RichEdit's automatic font choice (IMF_AUTOFONT) is off while the text goes in: when it
+// picks a font for script text that replaces other text, the deleted text is lost from
+// the Undo record and Ctrl+Z leaves the document empty (seen on Windows Server 2025).
+// The editor's own font, Nirmala UI by default, already covers every language it types.
 void ReplaceSel(const std::u16string& text) {
     std::wstring w = W(text);
-    UndoGroup group;
+    LRESULT lang = SendMessageW(g_edit, EM_GETLANGOPTIONS, 0, 0);
+    if (lang & IMF_AUTOFONT) SendMessageW(g_edit, EM_SETLANGOPTIONS, 0, lang & ~IMF_AUTOFONT);
     SETTEXTEX st = {ST_SELECTION | ST_KEEPUNDO | ST_UNICODE, 1200};
     SendMessageW(g_edit, EM_SETTEXTEX, reinterpret_cast<WPARAM>(&st), reinterpret_cast<LPARAM>(w.c_str()));
+    if (lang & IMF_AUTOFONT) SendMessageW(g_edit, EM_SETLANGOPTIONS, 0, lang);
 }
 
 void SetAllText(const std::u16string& text) {
@@ -1715,62 +1683,6 @@ int RunSelfTest(const std::wstring& out) {
     expect("Nudi to Unicode", GetAllText(false), u"ವರ್ಷ");
     SendMessageW(g_edit, EM_UNDO, 0, 0);
     expect("Undo of the conversion", GetAllText(false), u"ªÀµÀð");
-    {
-        // INFO lines: how the text box records a replacement, for when the line above fails
-        char buf[160];
-        auto probe = [&](const char* name, const std::u16string& from, const std::u16string& to, bool selectAll) {
-            SetAllText(from);
-            LONG len = TextLength();
-            if (selectAll) SetSel(0, -1); else SetSel(0, len);
-            ReplaceSel(to);
-            snprintf(buf, sizeof buf, "INFO %s: length %ld, edit collection 0x%08lX, text ", name, static_cast<long>(len),
-                     static_cast<unsigned long>(g_lastEditCollection));
-            log += std::string(buf) + HexOf(GetAllText(false)) + "\r\n";
-            for (int step = 1; step <= 3 && SendMessageW(g_edit, EM_CANUNDO, 0, 0); ++step) {
-                SendMessageW(g_edit, EM_UNDO, 0, 0);
-                log += "  after undo " + std::to_string(step) + ": " + HexOf(GetAllText(false)) + "\r\n";
-            }
-        };
-        probe("latin to kannada", u"ªÀµÀð", u"ವರ್ಷ", false);
-        probe("latin to kannada, select all", u"ªÀµÀð", u"ವರ್ಷ", true);
-        probe("latin to latin", u"abc", u"xyz", false);
-        probe("kannada to kannada", u"ಕಗ", u"ಖಘ", false);
-        probe("ascii to kannada", u"abc", u"ಖಘ", false);
-        probe("latin-1 to ascii", u"ªÀµ", u"xyz", false);
-        probe("kannada to ascii", u"ಕಗ", u"xyz", false);
-        LRESULT lang = SendMessageW(g_edit, EM_GETLANGOPTIONS, 0, 0);
-        snprintf(buf, sizeof buf, "INFO lang options 0x%08lX\r\n", static_cast<unsigned long>(lang));
-        log += buf;
-        SendMessageW(g_edit, EM_SETLANGOPTIONS, 0, lang & ~(IMF_AUTOFONT | IMF_AUTOFONTSIZEADJUST | IMF_DUALFONT));
-        probe("latin to kannada, no auto font", u"ªÀµÀð", u"ವರ್ಷ", false);
-        SendMessageW(g_edit, EM_SETLANGOPTIONS, 0, lang);
-        {
-            // the same through the Text Object Model's own range
-            SetAllText(u"ªÀµÀð");
-            IRichEditOle* ole = nullptr;
-            SendMessageW(g_edit, EM_GETOLEINTERFACE, 0, reinterpret_cast<LPARAM>(&ole));
-            static const GUID kTextDocument = {0x8CC497C0, 0xA1DF, 0x11CE, {0x80, 0x98, 0x00, 0xAA, 0x00, 0x47, 0xBE, 0x5D}};
-            void* doc = nullptr;
-            if (ole && SUCCEEDED(ole->QueryInterface(kTextDocument, &doc)) && doc) {
-                ITextDocument* d = static_cast<ITextDocument*>(doc);
-                ITextRange* r = nullptr;
-                if (SUCCEEDED(d->Range(0, TextLength(), &r)) && r) {
-                    BSTR b = SysAllocString(L"\u0CB5\u0CB0\u0CCD\u0CB7");
-                    HRESULT hr = r->SetText(b);
-                    SysFreeString(b);
-                    r->Release();
-                    snprintf(buf, sizeof buf, "INFO tom SetText 0x%08lX, text ", static_cast<unsigned long>(hr));
-                    log += std::string(buf) + HexOf(GetAllText(false)) + "\r\n";
-                    for (int step = 1; step <= 3 && SendMessageW(g_edit, EM_CANUNDO, 0, 0); ++step) {
-                        SendMessageW(g_edit, EM_UNDO, 0, 0);
-                        log += "  after undo " + std::to_string(step) + ": " + HexOf(GetAllText(false)) + "\r\n";
-                    }
-                }
-                d->Release();
-            }
-            if (ole) ole->Release();
-        }
-    }
 
     // Replace all, then one Undo
     SetAllText(u"\u0C95 b \u0C95");
@@ -1781,6 +1693,13 @@ int RunSelfTest(const std::wstring& out) {
     expect("Replace all", GetAllText(false), u"\u0C96\u0CBE b \u0C96\u0CBE");
     SendMessageW(g_edit, EM_UNDO, 0, 0);
     expect("Undo of replace all", GetAllText(false), u"\u0C95 b \u0C95");
+    SetAllText(u"a b a");
+    lstrcpynW(g_findWhat, L"a", 256);
+    lstrcpynW(g_replaceWith, L"\u0C95", 256);
+    ReplaceAll();
+    expect("Replace all, English to Kannada", GetAllText(false), u"\u0C95 b \u0C95");
+    SendMessageW(g_edit, EM_UNDO, 0, 0);
+    expect("Undo of replace all, English to Kannada", GetAllText(false), u"a b a");
     g_findWhat[0] = g_replaceWith[0] = 0;
 
     // saving: UTF-8, CR LF line ends
