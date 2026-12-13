@@ -17,6 +17,8 @@
 #include <commdlg.h>
 #include <imm.h>
 #include <richedit.h>
+#include <richole.h>
+#include <tom.h>
 #include <shellapi.h>
 
 #include <algorithm>
@@ -377,8 +379,43 @@ void SetSel(LONG a, LONG b) {
 
 // Replaces the selection as one Undo step (EM_REPLACESEL would record the removal and
 // the new text separately, and one Ctrl+Z would leave the text empty).
+// Groups every change made while it lives into one Undo step, through the text box's own
+// Text Object Model. RichEdit otherwise can record a replacement as a deletion and an
+// insertion, or add a font change of its own when new script text arrives, and one Ctrl+Z
+// would then take back only part of it.
+class UndoGroup {
+public:
+    UndoGroup() {
+        IRichEditOle* ole = nullptr;
+        if (SendMessageW(g_edit, EM_GETOLEINTERFACE, 0, reinterpret_cast<LPARAM>(&ole)) && ole) {
+            static const GUID kTextDocument = {0x8CC497C0, 0xA1DF, 0x11CE, {0x80, 0x98, 0x00, 0xAA, 0x00, 0x47, 0xBE, 0x5D}};
+            void* doc = nullptr;
+            if (SUCCEEDED(ole->QueryInterface(kTextDocument, &doc)) && doc) {
+                doc_ = static_cast<ITextDocument*>(doc);
+                if (FAILED(doc_->BeginEditCollection())) {
+                    doc_->Release();
+                    doc_ = nullptr;
+                }
+            }
+            ole->Release();
+        }
+    }
+    ~UndoGroup() {
+        if (doc_) {
+            doc_->EndEditCollection();
+            doc_->Release();
+        }
+    }
+    UndoGroup(const UndoGroup&) = delete;
+    UndoGroup& operator=(const UndoGroup&) = delete;
+
+private:
+    ITextDocument* doc_ = nullptr;
+};
+
 void ReplaceSel(const std::u16string& text) {
     std::wstring w = W(text);
+    UndoGroup group;
     SETTEXTEX st = {ST_SELECTION | ST_KEEPUNDO | ST_UNICODE, 1200};
     SendMessageW(g_edit, EM_SETTEXTEX, reinterpret_cast<WPARAM>(&st), reinterpret_cast<LPARAM>(w.c_str()));
 }
