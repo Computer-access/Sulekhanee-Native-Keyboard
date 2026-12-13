@@ -1,6 +1,6 @@
 @echo off
 rem Sulekhanee Native Keyboard - build the universal installer.
-rem Run build.cmd first (DLLs + settings program in build\).
+rem Run build.cmd first (DLLs, settings program and editor in build\).
 rem Output: output\SulekhaneeNativeKeyboard-Setup-<version>.exe
 setlocal
 cd /d "%~dp0"
@@ -9,6 +9,7 @@ rem Note: never echo %NSIS% inside ( ) - the ")" in "(x86)" ends the block.
 if not exist "%NSIS%" set "NSIS=makensis.exe"
 where "%NSIS%" >nul 2>nul || if not exist "%NSIS%" goto no_nsis
 if not exist build\SulekhaneeSettings.exe goto no_build
+if not exist build\SulekhaneeEditor.exe goto no_build
 if not exist build\SULEKHANEE_KN64.dll goto no_build
 if not exist build\kbd\x64\kbdsulkn.dll goto no_build
 if not exist output mkdir output

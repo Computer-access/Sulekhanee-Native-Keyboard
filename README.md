@@ -29,6 +29,9 @@ composition windows, no pop-up word lists: you simply type and the right letter 
 - Switch with <kbd>Alt+Shift</kbd> or <kbd>Win+Space</kbd>; **Sulekhanee Settings** also sets
   the switching keys, the keyboards in the list, per-app keyboards and more.
 - Screen readers such as NVDA announce the typed letters too.
+- **Sulekhanee Editor**: a Notepad-style editor with its own keys and settings for every
+  language (F12 switches inside the editor only), Nudi / Baraha Kannada to Unicode and
+  export to Word (.docx).
 
 ## Install
 Download `SulekhaneeNativeKeyboard-Setup-<version>.exe` from the

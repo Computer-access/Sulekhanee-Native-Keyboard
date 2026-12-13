@@ -23,6 +23,7 @@ touch typists and screen-reader users alike.</p>
 <li><a href="#switch">Switching to a keyboard</a></li>
 <li><a href="#keys">The keys</a></li>
 <li><a href="#settings">Sulekhanee Settings</a></li>
+<li><a href="#editor">Sulekhanee Editor</a></li>
 <li><a href="#reader">Screen readers</a></li>
 <li><a href="#trouble">Problems and solutions</a></li>
 <li><a href="#kannada">ಕನ್ನಡದಲ್ಲಿ ಸಂಕ್ಷಿಪ್ತ ಮಾಹಿತಿ</a></li>
@@ -129,7 +130,52 @@ at the start of a word and the matra after a consonant.</li>
 Notepad, one line per key, for example <code>Shift+7 = &amp;</code>. To use the same changes on another
 computer, copy this file: <code>%APPDATA%\Sulekhanee\keys_KN.txt</code> (KN = Kannada, SA = Sanskrit, and
 so on).</p>
-<h2 id="reader">6. Screen readers</h2>
+<h2 id="editor">6. Sulekhanee Editor</h2>
+<p>A Notepad-style editor for every Sulekhanee language. Open it from the Start menu
+(<em>Sulekhanee Native Keyboard, Sulekhanee Editor</em>). It types with its own keys and its own
+settings: it does not use or change the keyboards installed in Windows, and its keys work only in
+its own window, so nothing clashes with other programs. It does not matter which keyboard is on in
+Windows.</p>
+<table>
+<tr><th scope="col">Keys</th><th scope="col">What they do</th></tr>
+<tr><td>F12</td><td>Switch between English and your language (the last one used). Settable in Tools, Settings.</td></tr>
+<tr><td>Ctrl+F12, Ctrl+Shift+F12</td><td>Next / previous language (all 13 and English).</td></tr>
+<tr><td>Ctrl+Shift+W</td><td>Say the line, column and language.</td></tr>
+<tr><td>Ctrl+N, Ctrl+Shift+N, Ctrl+O, Ctrl+S, Ctrl+Shift+S</td><td>New, new window, open, save, save as.</td></tr>
+<tr><td>Ctrl+Shift+E</td><td>Export to Word (.docx).</td></tr>
+<tr><td>Ctrl+F, F3, Shift+F3, Ctrl+H, Ctrl+G</td><td>Find, find next, find previous, replace, go to line.</td></tr>
+<tr><td>Ctrl+Shift+U</td><td>Nudi / Baraha Kannada to Unicode (the selection, or the whole text).</td></tr>
+<tr><td>Ctrl+Shift+C</td><td>Word count.</td></tr>
+<tr><td>Ctrl+Plus, Ctrl+Minus, Ctrl+0</td><td>Zoom in, zoom out, normal size.</td></tr>
+<tr><td>Ctrl+Shift+T</td><td>Always on top, on or off.</td></tr>
+<tr><td>F5, Ctrl+P, F1</td><td>Time and date, print, this manual.</td></tr>
+</table>
+<p>The window title and the status bar show the language; when it changes, the screen reader says
+it. Typing follows the same rule as the keyboards (section 1), and the text before the cursor is read
+from the document, so a vowel after a consonant is always a matra.</p>
+<dl>
+<dt>Nudi and Baraha (ASCII / ANSI) text</dt>
+<dd>Text typed with the Nudi or Baraha Kannada fonts looks like Latin letters elsewhere. Paste it
+and press Ctrl+Shift+U, or use <em>File, Open Nudi or Baraha file</em> for a whole .txt file (the
+original file is not changed; save the result under a new name). Ctrl+Z undoes a conversion.</dd>
+<dt>Export to Word</dt>
+<dd>Writes a .docx with one paragraph per line, in the editor's font and size. Word, LibreOffice and
+Google Docs open it.</dd>
+<dt>Encodings</dt>
+<dd>Files are read in UTF-8, UTF-16 or ANSI and saved in the encoding shown in the status bar
+(<em>File, Encoding</em>). ANSI cannot hold Indic letters; the editor warns before any are lost.</dd>
+<dt>Change a key for the editor only</dt>
+<dd><em>Language, Change my keys for this language</em> opens a small file in a new editor window
+(<code>%APPDATA%\Sulekhanee\Editor\keys_KN.txt</code> for Kannada), in the same format as Edit layout:
+for example <code>Shift+7 = &amp;</code>. Save it, and the editor uses it at once. Your keyboards
+in other programs do not change.</dd>
+<dt>Settings (Tools, Settings)</dt>
+<dd>Language at start, the switching key, whether English uses the editor's own US keys or the
+Windows keyboard, the encoding of new files, saying the language name, always on top. They are kept
+in <code>%APPDATA%\Sulekhanee\Editor\editor.ini</code> and belong to the editor alone.</dd>
+</dl>
+
+<h2 id="reader">7. Screen readers</h2>
 <p>The keyboard sends typed text so that screen readers speak each letter once and Space as
 "space" (tested with NVDA in Notepad-style editors, Chrome and WPF apps).
 If one app does not speak typed letters, or speaks words twice:</p>
@@ -147,7 +193,7 @@ untick <em>Report changes to the composition string</em>, then save the configur
 NVDA is then quiet while you type Kannada in Notepad; read the text with the arrow keys. Other
 editors (Word, Chrome, WordPad-style and most Win32 programs) are not affected.</p>
 
-<h2 id="trouble">7. Problems and solutions</h2>
+<h2 id="trouble">8. Problems and solutions</h2>
 <dl>
 <dt>Alt+Shift does not reach the keyboard</dt>
 <dd>Open Sulekhanee Settings and tick the keyboard in the list; check the switching key.</dd>
@@ -160,7 +206,7 @@ then writes the standalone vowel. Type the consonant again, or use another edito
 <dd>Please report it; the charts were transcribed by hand (see the project's CHART_REVIEW).</dd>
 </dl>
 
-<h2 id="kannada" lang="kn">8. ಕನ್ನಡದಲ್ಲಿ ಸಂಕ್ಷಿಪ್ತ ಮಾಹಿತಿ</h2>
+<h2 id="kannada" lang="kn">9. ಕನ್ನಡದಲ್ಲಿ ಸಂಕ್ಷಿಪ್ತ ಮಾಹಿತಿ</h2>
 <ul lang="kn">
 <li>ಒಂದೇ ಕೀ: ವ್ಯಂಜನದ ನಂತರ ಮಾತ್ರೆ, ಒಂಟಿಯಾಗಿ ಸ್ವತಂತ್ರ ಸ್ವರ. ಉದಾ: k e = ಕೆ, e = ಎ.</li>
 <li>ಕರ್ಸರ್ ಯಾವುದೇ ವ್ಯಂಜನದ ನಂತರ ಇದ್ದರೆ ಸ್ವರ ಕೀ ಮಾತ್ರೆಯನ್ನೇ ಕೊಡುತ್ತದೆ.</li>
@@ -170,6 +216,9 @@ then writes the standalone vowel. Type the consonant again, or use another edito
 <li>Windows 11 ನೋಟ್‌ಪ್ಯಾಡ್‌ನಲ್ಲಿ NVDA ಸ್ಪೇಸ್ ಒತ್ತಿದಾಗ ಶಬ್ದವನ್ನು ಮತ್ತೆ ಹೇಳಿದರೆ: NVDA ಮೆನು, Preferences, Settings,
 Input Composition ನಲ್ಲಿ "Report changes to the composition string" ಗುರುತು ತೆಗೆದು NVDA+Ctrl+C ಒತ್ತಿ ಉಳಿಸಿ.</li>
 <li>ಎಲ್ಲಾ ಕೀಗಳ ಪಟ್ಟಿ: <a href="KEYBOARDS.html">KEYBOARDS.html</a>.</li>
+<li>ಸುಲೇಖನೀ ಎಡಿಟರ್: ಸ್ಟಾರ್ಟ್ ಮೆನುವಿನಲ್ಲಿ Sulekhanee Editor. ಇದರ ಕೀಗಳು ಮತ್ತು ಸೆಟ್ಟಿಂಗ್‌ಗಳು ಇದಕ್ಕೆ ಮಾತ್ರ; ವಿಂಡೋಸ್‌ನ
+ಕೀಬೋರ್ಡ್‌ಗಳಿಗೆ ಸಂಬಂಧವಿಲ್ಲ. F12 ಇಂಗ್ಲಿಷ್ ಮತ್ತು ನಿಮ್ಮ ಭಾಷೆ ನಡುವೆ ಬದಲಿಸುತ್ತದೆ; Ctrl+F12 ಎಲ್ಲಾ ಭಾಷೆಗಳ ಮೂಲಕ ಹೋಗುತ್ತದೆ.
+ನುಡಿ / ಬರಹ ಪಠ್ಯವನ್ನು ಯುನಿಕೋಡ್‌ಗೆ: Ctrl+Shift+U. ವರ್ಡ್ (.docx) ಆಗಿ ಉಳಿಸಲು: Ctrl+Shift+E.</li>
 <li>ಯಾವುದೇ ಕೀಗೆ ಬೇಕಾದ ಅಕ್ಷರ ಹೊಂದಿಸಲು: Settings ನಲ್ಲಿ "Edit layout" ಒತ್ತಿ, ಕೀ ಆಯ್ಕೆ ಮಾಡಿ, ಅಕ್ಷರ ಟೈಪ್ ಮಾಡಿ
 "Save" ಒತ್ತಿ. ಸ್ವರವಾದರೆ "Vowel" ಗುರುತು ಹಾಕಿ ಮಾತ್ರೆಯನ್ನೂ ಕೊಡಿ.</li>
 </ul>
