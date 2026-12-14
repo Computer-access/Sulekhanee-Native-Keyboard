@@ -30,8 +30,9 @@ composition windows, no pop-up word lists: you simply type and the right letter 
   the switching keys, the keyboards in the list, per-app keyboards and more.
 - Screen readers such as NVDA announce the typed letters too.
 - **Sulekhanee Editor**: a Notepad-style editor with its own keys and settings for every
-  language (F12 switches inside the editor only), Nudi / Baraha Kannada to Unicode and
-  export to Word (.docx).
+  language (F12 switches inside the editor only, Alt+1 to Alt+0 choose a language), old
+  fonts to Unicode (Nudi / Baraha, Kruti Dev, Bamini, Bijoy) and export to Word (.docx).
+  To try it from the source: `run_from_source.cmd`.
 
 ## Install
 Download `SulekhaneeNativeKeyboard-Setup-<version>.exe` from the

@@ -211,6 +211,56 @@ Now: nothing writes a Sulekhanee KLID into Substitutes (HKCU or the sign-in scre
 HKU\.DEFAULT); installer, langlist.ps1 and Settings set such an entry back to 00000409.
 Takes effect at the next sign-in.
 
+## D35. Sulekhanee Editor: Alt+number languages, spoken switches, more old fonts (developer 2026-12-13)
+The developer asked (in Kannada): Alt+1 to Alt+0 choose languages and Alt+- moves to the
+next page of languages; users put the languages they want on those keys; a separate
+"Select language" submenu lists the languages; the screen reader says the language when it
+changes; Kruti Dev and other old ANSI fonts are converted ("essential for blind users"); a
+run_from_source.cmd for testing; and the editor's bugs and untidy settings are fixed.
+- Two sets of ten keys: Alt+1..Alt+9 and Alt+0. Usual keys: set 1 = Kannada, Sanskrit,
+  Hindi, Marathi, Konkani, Telugu, Tamil, Malayalam, Punjabi on Alt+1..Alt+9; set 2 =
+  Gujarati, Bengali, Assamese, Odia on Alt+1..Alt+4; English on Alt+0 in both. Alt+Minus
+  (either minus key) moves to the next set and says what is on it; the language stays.
+  A key with no language says so. Language, Choose the languages of the Alt+number keys
+  (also in Settings): a list of the 20 keys and the language of the selected key (a
+  language may sit on several keys, a key may have none). Saved as `AltKeys1` /
+  `AltKeys2` in editor.ini (`KN,SA,...,EN`, `-` for none).
+- No clash: these are accelerators of the editor window only. The menus' access keys are
+  letters (the self-test checks that every menu's access keys are unique and that none on
+  the menu bar is a digit or a minus), and AltGr (Ctrl+Alt) never matches them, so AltGr
+  letters still type. Alt+number keys on the numeric keypad are left to Windows.
+- Language, Select language: English and the 13 languages, the one in use checked, each
+  with its Alt+number key (or "Set 2, Alt+1" when it is on the other set). The access keys
+  of the old language items (1-9, then A-D) clashed with "Change my keys" (C); they now sit
+  in this submenu, where they are unique.
+- Speech goes to one place only, so nothing is said twice: NVDA through
+  nvdaControllerClient(64).dll when that file is next to the editor and NVDA runs; JAWS
+  through its FSAPI COM object when JAWS runs; otherwise the UI Automation notification
+  (NVDA, Narrator, recent JAWS). Setting "Spoken messages go to" can keep it to Windows
+  notifications. The editor does not ship the NVDA file (it is NVDA's).
+- Old fonts: Tools, Old font text to Unicode (Nudi / Baraha Kannada, Kruti Dev and DevLys
+  010 Hindi / Marathi / Sanskrit, Bamini Tamil, Bijoy / SutonnyMJ Bengali) and File, Open
+  old-font file. Ctrl+Shift+U picks the font of the language in use (Kannada Nudi;
+  Hindi, Marathi, Sanskrit, Konkani Kruti Dev; Tamil Bamini; Bengali, Assamese Bijoy;
+  otherwise the font used last). Kruti Dev, Bamini and Bijoy are a C++ port of the npm
+  package legacy-fonts-to-unicode 1.0.0 (MIT; tables from BharatType, aril and
+  bijoy2unicode, all MIT), `src/editor/legacy_more*`, with the MIT notices kept.
+- Fixes found in a review of the editor:
+  - Settings are written when they change, and only the keys that changed. Before, every
+    window wrote all its settings when it closed, so a window left open wrote back old
+    values over what another window had saved, and its recent-file list replaced the
+    other's. Word wrap, status bar, always on top, zoom and font were lost if the editor
+    did not close normally. A window coming to the front reads the shared settings again
+    (switch key, Alt+number keys, recent files...).
+  - Find / Replace kept Match case and Match whole word only until the dialog was opened
+    again.
+  - Settings: grouped (Languages and keys, Files, Speech and window), "Encoding of new
+    files" instead of "New files are saved as", and a button for the Alt+number keys.
+  - "Change my keys" said that saving the key file changes every editor window at once;
+    each window reads it when it comes to the front, and the message now says so.
+- `run_from_source.cmd`: makes the tables, builds the editor and its tests, runs them, and
+  starts `build\SulekhaneeEditor.exe` (with a file, if given). The GitHub build runs it too.
+
 ## D34. Sulekhanee Editor: an editor with its own keys and settings (developer 2026-12-13)
 The developer asked (in Kannada) for a "Sulekhanee Editor": every language can be typed in
 it; ASCII to Unicode and ANSI to Unicode converters; export to Word (.docx); the features of
@@ -242,7 +292,7 @@ hidden, however many other programs are open. C or C++, chosen for speed and acc
   one shared encoding. Tools, Nudi / Baraha text to Unicode converts the selection or the
   whole text (one Undo step); File, Open Nudi or Baraha file converts a whole file into a new
   document. Port of ASCII2Unicode by Aravinda VK (GPL-3.0-or-later, the same licence),
-  `src/editor/legacy*`. Other legacy fonts (Kruti Dev, Shree-Lipi...) are not converted yet.
+  `src/editor/legacy*`. (Kruti Dev, Bamini and Bijoy came in D35.)
 - Export to Word writes a .docx itself (`src/editor/docx.cpp`, no Office needed): one
   paragraph per line, the editor's font and size, the language set for the Indic text.
 - Notepad features: New, New window, Open, Save, Save as, encodings (UTF-8, UTF-8 BOM,

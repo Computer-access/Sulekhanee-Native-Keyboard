@@ -17,6 +17,14 @@ namespace sulekhani::editor {
 // (Word keeps some legacy text that way) are read as U+0020..U+00FF first.
 std::u16string KannadaLegacyToUnicode(std::u16string_view text);
 
+// Kruti Dev 010 (also DevLys 010) Hindi, Marathi or Sanskrit text to Unicode Devanagari.
+// Bamini Tamil text to Unicode Tamil. Bijoy (SutonnyMJ) Bengali text to Unicode Bengali.
+// Input as for KannadaLegacyToUnicode: the Windows-1252 code points the old font shows.
+// Ported from legacy-fonts-to-unicode (MIT); credits in legacy_more.cpp.
+std::u16string KrutiDevToUnicode(std::u16string_view text);
+std::u16string BaminiToUnicode(std::u16string_view text);
+std::u16string BijoyToUnicode(std::u16string_view text);
+
 // Windows-1252 bytes to Unicode (the bytes of a Nudi or Baraha text file).
 std::u16string Cp1252ToUnicode(std::string_view bytes);
 

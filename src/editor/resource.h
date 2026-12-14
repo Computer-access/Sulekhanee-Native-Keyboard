@@ -19,12 +19,24 @@
 #define IDC_S_ANNOUNCE      219
 #define IDC_S_ONTOP         220
 #define IDC_S_HINT          221
+#define IDC_S_SPEECH_LABEL  222
+#define IDC_S_SPEECH        223
+#define IDC_S_SLOTS         224    // button: the Alt+number keys dialog
+#define IDC_S_GROUP_LANG    225
+#define IDC_S_GROUP_FILES   226
+#define IDC_S_GROUP_SPEECH  227
+#define IDD_SLOTS           230    // languages of the Alt+number keys
+#define IDC_SL_LIST_LABEL   231
+#define IDC_SL_LIST         232
+#define IDC_SL_LANG_LABEL   233
+#define IDC_SL_LANG         234
+#define IDC_SL_DEFAULTS     235
+#define IDC_SL_HINT         236
 
 // File
 #define IDM_NEW             1000
 #define IDM_NEWWINDOW       1001
 #define IDM_OPEN            1002
-#define IDM_OPENLEGACY      1003
 #define IDM_SAVE            1004
 #define IDM_SAVEAS          1005
 #define IDM_EXPORTDOCX      1006
@@ -33,6 +45,7 @@
 #define IDM_ENC_FIRST       1010   // 1010..1014: Encoding (same order as Encoding)
 #define IDM_RECENT_FIRST    1020   // 1020..1029: recent files
 #define IDM_RECENT_NONE     1030
+#define IDM_OPENOLD_FIRST   1040   // 1040..1043: open an old-font file (LegacyFont order)
 // Edit
 #define IDM_UNDO            1100
 #define IDM_REDO            1101
@@ -66,8 +79,12 @@
 #define IDM_KEYS_EDIT       1440
 #define IDM_KEYS_RELOAD     1441
 #define IDM_KEYS_PAGE       1442
+#define IDM_SLOT_FIRST      1450   // 1450..1459: Alt+1 .. Alt+9, Alt+0 of the current set
+#define IDM_LANG_PAGE       1460   // Alt+Minus: the next set of Alt+number keys
+#define IDM_SLOTS           1461   // choose the languages of the Alt+number keys
 // Tools
-#define IDM_CONV_LEGACY     1500
+#define IDM_CONV_LEGACY     1500   // old font to Unicode, the font chosen by the language
+#define IDM_CONV_FIRST      1510   // 1510..1513: Nudi/Baraha, Kruti Dev, Bamini, Bijoy
 #define IDM_DIGITS_ASCII    1501
 #define IDM_DIGITS_SCRIPT   1502
 #define IDM_WORDCOUNT       1503

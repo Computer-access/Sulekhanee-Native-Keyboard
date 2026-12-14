@@ -21,6 +21,7 @@
 
 #include <algorithm>
 #include <cwchar>
+#include <cwctype>
 #include <memory>
 #include <string>
 #include <vector>
@@ -138,6 +139,16 @@ const int kToggleKeyCount = sizeof(kToggleKeys) / sizeof(kToggleKeys[0]);
 
 const wchar_t* const kEncodingNames[] = {L"UTF-8", L"UTF-8 with BOM", L"UTF-16 LE", L"UTF-16 BE", L"ANSI"};
 
+// Alt+1 .. Alt+9, Alt+0 choose languages; Alt+Minus moves to the next set of ten (D35).
+const int kSlotSets = 2;
+const int kSlots = 10;      // slot 0 is Alt+1 ... slot 8 Alt+9, slot 9 Alt+0
+const int kSlotNone = -2;   // a key with no language; -1 English; 0.. kLangs
+
+// Old (pre-Unicode) font encodings the editor converts to Unicode.
+enum LegacyFont { kNudi = 0, kKrutiDev, kBamini, kBijoy, kLegacyFontCount };
+const wchar_t* const kLegacyFontNames[] = {L"Nudi / Baraha", L"Kruti Dev", L"Bamini", L"Bijoy"};
+const wchar_t* const kLegacyFontScripts[] = {L"Kannada", L"Devanagari", L"Tamil", L"Bengali"};
+
 struct Settings {
     int startLang = -2;     // -2 the language used last, -1 English, 0.. kLangs
     int lastLang = -1;      // language when the editor closed
@@ -146,6 +157,9 @@ struct Settings {
     int englishWindows = 0; // 0: the editor's own US English keys, 1: the Windows keyboard
     int newEncoding = 0;
     bool announce = true;
+    int speech = 0;         // 0: the running screen reader (NVDA, JAWS), else Windows; 1: Windows only
+    int slots[kSlotSets][kSlots];
+    int legacyFont = kNudi; // Ctrl+Shift+U in a language with no old font of its own
     bool onTop = false;
     bool wordWrap = true;
     bool statusBar = true;
@@ -155,7 +169,51 @@ struct Settings {
     std::vector<std::wstring> recent;
     RECT place = {CW_USEDEFAULT, CW_USEDEFAULT, 0, 0};
     bool maximized = false;
+    Settings();
 };
+
+int LangIndex(const wchar_t* id) {
+    for (int i = 0; i < kLangCount; ++i)
+        if (lstrcmpiW(kLangs[i].id, id) == 0) return i;
+    return kSlotNone;
+}
+
+// The usual Alt+number keys: the first nine languages on Alt+1..Alt+9, the other four in
+// the second set, and English on Alt+0 in both sets.
+void DefaultSlots(int (&slots)[kSlotSets][kSlots]) {
+    for (int set = 0; set < kSlotSets; ++set)
+        for (int k = 0; k < kSlots; ++k) {
+            int lang = set * 9 + k;
+            slots[set][k] = k == 9 ? -1 : (lang < kLangCount ? lang : kSlotNone);
+        }
+}
+
+Settings::Settings() { DefaultSlots(slots); }
+
+std::wstring SlotsToString(const int (&row)[kSlots]) {  // "KN,SA,...,EN" ("-" no language)
+    std::wstring t;
+    for (int k = 0; k < kSlots; ++k) {
+        if (k) t += L',';
+        int v = row[k];
+        t += v == kSlotNone ? std::wstring(L"-") : v < 0 ? std::wstring(L"EN") : std::wstring(kLangs[v].id);
+    }
+    return t;
+}
+
+void SlotsFromString(const std::wstring& t, int (&row)[kSlots]) {
+    if (t.empty()) return;  // keep the usual keys
+    size_t pos = 0;
+    for (int k = 0; k < kSlots; ++k) {
+        size_t comma = t.find(L',', pos);
+        std::wstring item = t.substr(pos, comma == std::wstring::npos ? std::wstring::npos : comma - pos);
+        row[k] = lstrcmpiW(item.c_str(), L"EN") == 0 ? -1 : LangIndex(item.c_str());
+        if (comma == std::wstring::npos) {
+            for (++k; k < kSlots; ++k) row[k] = kSlotNone;
+            break;
+        }
+        pos = comma + 1;
+    }
+}
 
 std::wstring DataDir(bool create) {
     wchar_t appdata[MAX_PATH];
@@ -210,6 +268,10 @@ Settings LoadSettings() {
     s.englishWindows = Clamp(IniInt(ini, L"EnglishUsesWindowsKeyboard", 0), 0, 1);
     s.newEncoding = Clamp(IniInt(ini, L"NewFileEncoding", 0), 0, sulekhani::editor::kEncodingCount - 1);
     s.announce = IniInt(ini, L"Announce", 1) != 0;
+    s.speech = Clamp(IniInt(ini, L"Speech", 0), 0, 1);
+    s.legacyFont = Clamp(IniInt(ini, L"OldFont", kNudi), 0, kLegacyFontCount - 1);
+    for (int set = 0; set < kSlotSets; ++set)
+        SlotsFromString(IniStr(ini, L"Editor", (L"AltKeys" + std::to_wstring(set + 1)).c_str()), s.slots[set]);
     s.onTop = IniInt(ini, L"AlwaysOnTop", 0) != 0;
     s.wordWrap = IniInt(ini, L"WordWrap", 1) != 0;
     s.statusBar = IniInt(ini, L"StatusBar", 1) != 0;
@@ -231,32 +293,31 @@ Settings LoadSettings() {
 
 bool g_noSave = false;  // set by the self-test (D34)
 
-void SaveSettings(const Settings& s) {
+// Each change is written at once, and only the keys it changes (D35): an editor window
+// that stays open never writes back old values over what another window saved.
+void SaveInt(const wchar_t* key, int v) {
+    if (g_noSave) return;
+    std::wstring ini = IniPath(true);
+    if (!ini.empty()) IniPut(ini, L"Editor", key, std::to_wstring(v));
+}
+void SaveStr(const wchar_t* key, const std::wstring& v) {
+    if (g_noSave) return;
+    std::wstring ini = IniPath(true);
+    if (!ini.empty()) IniPut(ini, L"Editor", key, v);
+}
+
+void SaveSlots(const Settings& s) {
+    for (int set = 0; set < kSlotSets; ++set)
+        SaveStr((L"AltKeys" + std::to_wstring(set + 1)).c_str(), SlotsToString(s.slots[set]));
+}
+
+void SaveRecent(const std::vector<std::wstring>& recent) {
     if (g_noSave) return;
     std::wstring ini = IniPath(true);
     if (ini.empty()) return;
-    auto put = [&](const wchar_t* k, int v) { IniPut(ini, L"Editor", k, std::to_wstring(v)); };
-    put(L"StartLanguage", s.startLang);
-    put(L"LastLanguage", s.lastLang);
-    put(L"LastIndianLanguage", s.lastIndian);
-    put(L"ToggleKey", s.toggleKey);
-    put(L"EnglishUsesWindowsKeyboard", s.englishWindows);
-    put(L"NewFileEncoding", s.newEncoding);
-    put(L"Announce", s.announce);
-    put(L"AlwaysOnTop", s.onTop);
-    put(L"WordWrap", s.wordWrap);
-    put(L"StatusBar", s.statusBar);
-    IniPut(ini, L"Editor", L"Font", s.fontFace);
-    put(L"FontSize", s.fontTenths);
-    put(L"Zoom", s.zoom);
-    put(L"Left", s.place.left);
-    put(L"Top", s.place.top);
-    put(L"Width", s.place.right);
-    put(L"Height", s.place.bottom);
-    put(L"Maximized", s.maximized);
     WritePrivateProfileStringW(L"Recent", nullptr, nullptr, ini.c_str());  // rewrite the list
-    for (size_t i = 0; i < s.recent.size() && i < static_cast<size_t>(kMaxRecent); ++i)
-        IniPut(ini, L"Recent", (L"File" + std::to_wstring(i + 1)).c_str(), s.recent[i]);
+    for (size_t i = 0; i < recent.size() && i < static_cast<size_t>(kMaxRecent); ++i)
+        IniPut(ini, L"Recent", (L"File" + std::to_wstring(i + 1)).c_str(), recent[i]);
 }
 
 // ---------------------------------------------------------------------------
@@ -288,15 +349,83 @@ bool g_keysLoaded[kLangCount] = {};
 HWND g_lastHwnd = nullptr;
 DWORD g_lastCaret = 0;
 bool g_eatAltUp = false;   // AltGr letter typed: the Alt release must not open the menu
+int g_slotSet = 0;         // the set of Alt+number keys in use (Alt+Minus moves on)
 
 // ---------------------------------------------------------------------------
-// Speech: a UI Automation notification (Windows 10 1709 and later), which NVDA,
-// JAWS and Narrator speak. The status bar shows the same text.
+// Speech (D35). A message goes to one place only, so that it is never spoken twice:
+//  1. NVDA, through nvdaControllerClient.dll (or nvdaControllerClient64.dll) when that
+//     file sits next to the editor and NVDA is running;
+//  2. JAWS, through its FSAPI COM object, when JAWS is running;
+//  3. otherwise a UI Automation notification (Windows 10 1709 and later), which NVDA,
+//     Narrator and recent JAWS speak.
+// The "Spoken messages" setting can keep it to 3. The status bar shows the same text.
 
 typedef HRESULT(WINAPI* HostProviderFn)(HWND, IUnknown**);
 typedef HRESULT(WINAPI* NotifyFn)(IUnknown*, int, int, BSTR, BSTR);
+typedef unsigned long(__stdcall* NvdaTestFn)();
+typedef unsigned long(__stdcall* NvdaSpeakFn)(const wchar_t*);
+typedef unsigned long(__stdcall* NvdaCancelFn)();
 
-void Say(const std::wstring& text) {
+bool SayThroughNvda(const std::wstring& text) {
+    static NvdaTestFn test = nullptr;
+    static NvdaSpeakFn speak = nullptr;
+    static NvdaCancelFn cancel = nullptr;
+    static bool tried = false;
+    if (!tried) {
+        tried = true;
+        for (const wchar_t* name : {L"nvdaControllerClient64.dll", L"nvdaControllerClient.dll"}) {
+            std::wstring path = ExeDir() + L"\\" + name;
+            if (GetFileAttributesW(path.c_str()) == INVALID_FILE_ATTRIBUTES) continue;
+            if (HMODULE m = LoadLibraryExW(path.c_str(), nullptr, LOAD_WITH_ALTERED_SEARCH_PATH)) {
+                test = reinterpret_cast<NvdaTestFn>(reinterpret_cast<void*>(GetProcAddress(m, "nvdaController_testIfRunning")));
+                speak = reinterpret_cast<NvdaSpeakFn>(reinterpret_cast<void*>(GetProcAddress(m, "nvdaController_speakText")));
+                cancel = reinterpret_cast<NvdaCancelFn>(reinterpret_cast<void*>(GetProcAddress(m, "nvdaController_cancelSpeech")));
+                if (test && speak) break;
+                test = nullptr;
+                speak = nullptr;
+            }
+        }
+    }
+    if (!test || !speak || test() != 0) return false;
+    if (cancel) cancel();
+    return speak(text.c_str()) == 0;
+}
+
+bool SayThroughJaws(const std::wstring& text) {
+    if (!FindWindowW(L"JFWUI2", nullptr)) return false;  // JAWS is not running
+    static IDispatch* jaws = nullptr;
+    static DISPID sayString = 0;
+    if (!jaws) {
+        CLSID clsid;
+        if (FAILED(CLSIDFromProgID(L"FreedomSci.JawsApi", &clsid))) return false;
+        IDispatch* d = nullptr;
+        if (FAILED(CoCreateInstance(clsid, nullptr, CLSCTX_INPROC_SERVER | CLSCTX_LOCAL_SERVER, IID_IDispatch,
+                                    reinterpret_cast<void**>(&d))) || !d)
+            return false;
+        LPOLESTR name = const_cast<LPOLESTR>(L"SayString");
+        if (FAILED(d->GetIDsOfNames(IID_NULL, &name, 1, LOCALE_USER_DEFAULT, &sayString))) {
+            d->Release();
+            return false;
+        }
+        jaws = d;
+    }
+    VARIANT args[2];  // in reverse order: bFlush, then the text
+    VariantInit(&args[0]);
+    VariantInit(&args[1]);
+    args[0].vt = VT_BOOL;
+    args[0].boolVal = VARIANT_TRUE;
+    args[1].vt = VT_BSTR;
+    args[1].bstrVal = SysAllocString(text.c_str());
+    DISPPARAMS dp = {args, nullptr, 2, 0};
+    VARIANT result;
+    VariantInit(&result);
+    HRESULT hr = jaws->Invoke(sayString, IID_NULL, LOCALE_USER_DEFAULT, DISPATCH_METHOD, &dp, &result, nullptr, nullptr);
+    VariantClear(&args[1]);
+    VariantClear(&result);
+    return SUCCEEDED(hr);
+}
+
+void SayThroughUia(const std::wstring& text) {
     static HostProviderFn host = nullptr;
     static NotifyFn notify = nullptr;
     static bool tried = false;
@@ -316,6 +445,12 @@ void Say(const std::wstring& text) {
     SysFreeString(t);
     SysFreeString(id);
     p->Release();
+}
+
+void Say(const std::wstring& text) {
+    // (the self-test never talks to a screen reader)
+    if (!g_selfTest && g_set.speech == 0 && (SayThroughNvda(text) || SayThroughJaws(text))) return;
+    SayThroughUia(text);
 }
 
 void ShowNote(const std::wstring& text) {
@@ -488,17 +623,43 @@ HMENU SubMenuByCommand(HMENU menu, UINT cmd) {  // the popup that holds this com
     return nullptr;
 }
 
-void BuildLanguageMenu() {
-    HMENU menu = GetMenu(g_main);
-    HMENU lang = SubMenuByCommand(menu, IDM_LANG_ENGLISH);
-    if (!lang) return;
-    for (int i = 0; i < kLangCount; ++i) {
-        // access keys 1-9, then A, B, C... (the English names share first letters)
-        wchar_t ak = i < 9 ? static_cast<wchar_t>(L'1' + i) : static_cast<wchar_t>(L'A' + (i - 9));
-        std::wstring t = std::wstring(L"&") + ak + L" " + kLangs[i].english + L" - " + NativeName(i);
-        InsertMenuW(lang, IDM_KEYS_EDIT, MF_BYCOMMAND | MF_STRING, IDM_LANG_FIRST + i, t.c_str());
+std::wstring SlotKeyName(int k) { return L"Alt+" + std::to_wstring(k == 9 ? 0 : k + 1); }
+
+// The Alt+number key of a language, as the menu shows it: "Alt+3", or "Set 2, Alt+1"
+// when it is in another set than the one in use. Empty when no key has the language.
+std::wstring SlotKeyOf(int lang) {
+    for (int pass = 0; pass < kSlotSets; ++pass) {
+        int set = (g_slotSet + pass) % kSlotSets;
+        for (int k = 0; k < kSlots; ++k)
+            if (g_set.slots[set][k] == lang)
+                return pass == 0 ? SlotKeyName(k) : L"Set " + std::to_wstring(set + 1) + L", " + SlotKeyName(k);
     }
-    InsertMenuW(lang, IDM_KEYS_EDIT, MF_BYCOMMAND | MF_SEPARATOR, 0, nullptr);
+    return L"";
+}
+
+HMENU LanguageSubMenu() { return SubMenuByCommand(GetMenu(g_main), IDM_LANG_ENGLISH); }
+
+// The "Select language" submenu: English, then every language, each with its Alt+number
+// key. Access keys: E for English, 1-9 and then A-D for the languages (unique there).
+void UpdateLanguageMenuText() {
+    HMENU sub = LanguageSubMenu();
+    if (!sub) return;
+    std::wstring key = SlotKeyOf(-1);
+    std::wstring t = L"&English" + (key.empty() ? L"" : L"\t" + key);
+    ModifyMenuW(sub, IDM_LANG_ENGLISH, MF_BYCOMMAND | MF_STRING, IDM_LANG_ENGLISH, t.c_str());
+    for (int i = 0; i < kLangCount; ++i) {
+        wchar_t ak = i < 9 ? static_cast<wchar_t>(L'1' + i) : static_cast<wchar_t>(L'A' + (i - 9));
+        key = SlotKeyOf(i);
+        t = std::wstring(L"&") + ak + L" " + kLangs[i].english + L" - " + NativeName(i) + (key.empty() ? L"" : L"\t" + key);
+        ModifyMenuW(sub, IDM_LANG_FIRST + i, MF_BYCOMMAND | MF_STRING, IDM_LANG_FIRST + i, t.c_str());
+    }
+}
+
+void BuildLanguageMenu() {
+    HMENU sub = LanguageSubMenu();
+    if (!sub) return;
+    for (int i = 0; i < kLangCount; ++i) AppendMenuW(sub, MF_STRING, IDM_LANG_FIRST + i, kLangs[i].english);
+    UpdateLanguageMenuText();
 }
 
 void UpdateToggleMenuText() {
@@ -532,14 +693,26 @@ void BuildRecentMenu() {
     }
 }
 
+std::vector<std::wstring> LoadRecent() {
+    std::vector<std::wstring> r;
+    std::wstring ini = IniPath(false);
+    if (g_noSave || ini.empty()) return g_set.recent;
+    for (int i = 0; i < kMaxRecent; ++i) {
+        std::wstring p = IniStr(ini, L"Recent", (L"File" + std::to_wstring(i + 1)).c_str());
+        if (!p.empty()) r.push_back(p);
+    }
+    return r;
+}
+
 void AddRecent(const std::wstring& path) {
+    g_set.recent = LoadRecent();  // another editor window may have added files
     auto& r = g_set.recent;
     r.erase(std::remove_if(r.begin(), r.end(), [&](const std::wstring& p) { return lstrcmpiW(p.c_str(), path.c_str()) == 0; }),
             r.end());
     r.insert(r.begin(), path);
     if (r.size() > static_cast<size_t>(kMaxRecent)) r.resize(kMaxRecent);
     BuildRecentMenu();
-    SaveSettings(g_set);
+    SaveRecent(g_set.recent);
 }
 
 void CheckMenus(HMENU menu) {
@@ -547,8 +720,9 @@ void CheckMenus(HMENU menu) {
     CheckMenuItem(menu, IDM_STATUSBAR, MF_BYCOMMAND | (g_set.statusBar ? MF_CHECKED : MF_UNCHECKED));
     CheckMenuItem(menu, IDM_ONTOP, MF_BYCOMMAND | (g_set.onTop ? MF_CHECKED : MF_UNCHECKED));
     CheckMenuRadioItem(menu, IDM_ENC_FIRST, IDM_ENC_FIRST + 4, IDM_ENC_FIRST + static_cast<int>(g_encoding), MF_BYCOMMAND);
-    CheckMenuRadioItem(menu, IDM_LANG_ENGLISH, IDM_LANG_FIRST + kLangCount - 1,
-                       g_lang < 0 ? IDM_LANG_ENGLISH : IDM_LANG_FIRST + g_lang, MF_BYCOMMAND);
+    if (HMENU sub = LanguageSubMenu())
+        CheckMenuRadioItem(sub, IDM_LANG_ENGLISH, IDM_LANG_FIRST + kLangCount - 1,
+                           g_lang < 0 ? IDM_LANG_ENGLISH : IDM_LANG_FIRST + g_lang, MF_BYCOMMAND);
     CHARRANGE cr = GetSel();
     UINT sel = cr.cpMin != cr.cpMax ? MF_ENABLED : MF_GRAYED;
     EnableMenuItem(menu, IDM_CUT, MF_BYCOMMAND | sel);
@@ -557,7 +731,6 @@ void CheckMenus(HMENU menu) {
     EnableMenuItem(menu, IDM_UNDO, MF_BYCOMMAND | (SendMessageW(g_edit, EM_CANUNDO, 0, 0) ? MF_ENABLED : MF_GRAYED));
     EnableMenuItem(menu, IDM_REDO, MF_BYCOMMAND | (SendMessageW(g_edit, EM_CANREDO, 0, 0) ? MF_ENABLED : MF_GRAYED));
     EnableMenuItem(menu, IDM_PASTE, MF_BYCOMMAND | (SendMessageW(g_edit, EM_CANPASTE, CF_UNICODETEXT, 0) ? MF_ENABLED : MF_GRAYED));
-    EnableMenuItem(menu, IDM_KEYS_EDIT, MF_BYCOMMAND | (g_lang >= 0 || g_set.lastIndian >= 0 ? MF_ENABLED : MF_GRAYED));
 }
 
 void ApplyOnTop() {
@@ -651,7 +824,7 @@ void SetLanguage(int lang, bool announce) {
     ApplyImeAll();
     UpdateTitle();
     UpdateStatus();
-    if (announce && g_set.announce) Say(lang < 0 ? std::wstring(L"English") : LangLabel(lang) + L" " + NativeName(lang));
+    if (announce && g_set.announce) Tell(lang < 0 ? std::wstring(L"English") : LangLabel(lang) + L" " + NativeName(lang));
 }
 
 void ToggleLanguage() { SetLanguage(g_lang < 0 ? g_set.lastIndian : -1, true); }
@@ -661,6 +834,38 @@ void StepLanguage(int dir) {  // -1 English, 0..n-1 in a ring
     if (l >= kLangCount) l = -1;
     if (l < -1) l = kLangCount - 1;
     SetLanguage(l, true);
+}
+
+// Alt+1 .. Alt+0: the language of that key in the set in use.
+void ChooseSlot(int k) {
+    int lang = g_set.slots[g_slotSet][k];
+    if (lang == kSlotNone) {
+        Tell(SlotKeyName(k) + L" has no language in set " + std::to_wstring(g_slotSet + 1) +
+             L". Language menu, Choose the languages of the Alt+number keys.");
+        return;
+    }
+    SetLanguage(lang, true);
+    if (!g_set.announce) ShowNote(LangLabel(lang));
+}
+
+std::wstring SlotSetSummary(int set) {  // "Set 2: Alt+1 Gujarati, Alt+2 Bengali, ..."
+    std::wstring t = L"Set " + std::to_wstring(set + 1) + L" of the Alt+number keys:";
+    bool any = false;
+    for (int k = 0; k < kSlots; ++k) {
+        int lang = g_set.slots[set][k];
+        if (lang == kSlotNone) continue;
+        t += std::wstring(any ? L", " : L" ") + SlotKeyName(k) + L" " + LangLabel(lang);
+        any = true;
+    }
+    if (!any) t += L" no languages";
+    return t;
+}
+
+// Alt+Minus: the next set of Alt+number keys (the language stays as it is).
+void NextSlotSet() {
+    g_slotSet = (g_slotSet + 1) % kSlotSets;
+    UpdateLanguageMenuText();
+    Tell(SlotSetSummary(g_slotSet));
 }
 
 // ---------------------------------------------------------------------------
@@ -928,12 +1133,39 @@ void OpenFile() {
     if (AskFileName(false, &path, kTextFilter, L"txt", L"Open", L"")) OpenPath(path);
 }
 
-// A text file written with the Nudi or Baraha Kannada fonts, converted to Unicode into a
-// new document (the original file stays as it is).
-void OpenLegacyFile() {
+// Old (pre-Unicode) font text to Unicode (D34, D35).
+std::u16string ConvertOldFont(int font, std::u16string_view text) {
+    switch (font) {
+        case kKrutiDev: return sulekhani::editor::KrutiDevToUnicode(text);
+        case kBamini: return sulekhani::editor::BaminiToUnicode(text);
+        case kBijoy: return sulekhani::editor::BijoyToUnicode(text);
+        default: return sulekhani::editor::KannadaLegacyToUnicode(text);
+    }
+}
+
+// The old font that goes with a language, or -1.
+int OldFontOf(int lang) {
+    if (lang < 0) return -1;
+    const std::wstring id = kLangs[lang].id;
+    if (id == L"KN") return kNudi;
+    if (id == L"HI" || id == L"MR" || id == L"SA" || id == L"KOK") return kKrutiDev;
+    if (id == L"TA") return kBamini;
+    if (id == L"BN" || id == L"AS") return kBijoy;
+    return -1;
+}
+
+void RememberOldFont(int font) {
+    g_set.legacyFont = font;
+    SaveInt(L"OldFont", font);
+}
+
+// A text file written with an old font, converted to Unicode into a new document (the
+// original file stays as it is).
+void OpenOldFontFile(int font) {
     if (!ConfirmDiscard()) return;
     std::wstring path;
-    if (!AskFileName(false, &path, kTextFilter, L"txt", L"Open Nudi or Baraha file", L"")) return;
+    std::wstring title = std::wstring(L"Open ") + kLegacyFontNames[font] + L" file";
+    if (!AskFileName(false, &path, kTextFilter, L"txt", title.c_str(), L"")) return;
     std::string bytes;
     if (!ReadAll(path, &bytes)) {
         Message(L"Cannot open " + path + L".", MB_ICONWARNING);
@@ -944,12 +1176,14 @@ void OpenLegacyFile() {
     if (enc == Encoding::Ansi)
         text = sulekhani::editor::Cp1252ToUnicode(bytes);
     else
-        sulekhani::editor::Decode(bytes, enc, &text);  // Nudi text kept in a Unicode file
-    text = sulekhani::editor::KannadaLegacyToUnicode(text);
+        sulekhani::editor::Decode(bytes, enc, &text);  // old-font text kept in a Unicode file
+    text = ConvertOldFont(font, text);
+    RememberOldFont(font);
     SetDocument(text, L"", Encoding::Utf8);
     SendMessageW(g_edit, EM_SETMODIFY, TRUE, 0);
     UpdateTitle();
-    Tell(L"Converted " + FileNameOf(path) + L" to Unicode Kannada. Save it under a new name.");
+    Tell(L"Converted " + FileNameOf(path) + L" from " + kLegacyFontNames[font] + L" to Unicode " +
+         kLegacyFontScripts[font] + L". Save it under a new name.");
 }
 
 bool WriteDocument(const std::wstring& path, Encoding enc) {
@@ -1158,6 +1392,8 @@ void OpenFind(bool replace) {
         std::u16string s = GetRange(sel.cpMin, sel.cpMax);
         if (s.find(u'\r') == std::u16string::npos) lstrcpynW(g_findWhat, W(s).c_str(), 256);
     }
+    // keep Match case, Match whole word and the direction from the last search
+    DWORD keep = g_fr.lStructSize ? (g_fr.Flags & (FR_MATCHCASE | FR_WHOLEWORD | FR_DOWN)) : FR_DOWN;
     g_fr = FINDREPLACEW{};
     g_fr.lStructSize = sizeof(g_fr);
     g_fr.hwndOwner = g_main;
@@ -1165,7 +1401,7 @@ void OpenFind(bool replace) {
     g_fr.wFindWhatLen = 256;
     g_fr.lpstrReplaceWith = g_replaceWith;
     g_fr.wReplaceWithLen = 256;
-    g_fr.Flags = FR_DOWN;
+    g_fr.Flags = keep;
     g_find = replace ? ReplaceTextW(&g_fr) : FindTextW(&g_fr);
     ApplyImeAll();
 }
@@ -1234,6 +1470,101 @@ void AddItem(HWND combo, const std::wstring& text) {
     SendMessageW(combo, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(text.c_str()));
 }
 
+// The languages of the Alt+number keys (D35): a list of the 20 keys, and the language of
+// the selected key below it.
+int g_slotsEdit[kSlotSets][kSlots];
+
+std::wstring SlotTargetName(int lang) {
+    if (lang == kSlotNone) return L"(no language)";
+    if (lang < 0) return L"English";
+    return std::wstring(kLangs[lang].english) + L" - " + NativeName(lang);
+}
+
+std::wstring SlotRowText(int row) {
+    int set = row / kSlots, k = row % kSlots;
+    return L"Set " + std::to_wstring(set + 1) + L", " + SlotKeyName(k) + L": " + SlotTargetName(g_slotsEdit[set][k]);
+}
+
+void FillSlotList(HWND dlg, int select) {
+    HWND list = GetDlgItem(dlg, IDC_SL_LIST);
+    SendMessageW(list, WM_SETREDRAW, FALSE, 0);
+    SendMessageW(list, LB_RESETCONTENT, 0, 0);
+    for (int row = 0; row < kSlotSets * kSlots; ++row)
+        SendMessageW(list, LB_ADDSTRING, 0, reinterpret_cast<LPARAM>(SlotRowText(row).c_str()));
+    SendMessageW(list, WM_SETREDRAW, TRUE, 0);
+    SendMessageW(list, LB_SETCURSEL, static_cast<WPARAM>(select), 0);
+}
+
+void ShowSlotLanguage(HWND dlg) {  // the combo box follows the selected key
+    int row = static_cast<int>(SendDlgItemMessageW(dlg, IDC_SL_LIST, LB_GETCURSEL, 0, 0));
+    if (row < 0) return;
+    int lang = g_slotsEdit[row / kSlots][row % kSlots];
+    SendDlgItemMessageW(dlg, IDC_SL_LANG, CB_SETCURSEL, static_cast<WPARAM>(lang == kSlotNone ? 0 : lang + 2), 0);
+}
+
+INT_PTR CALLBACK SlotsProc(HWND dlg, UINT msg, WPARAM wp, LPARAM) {
+    switch (msg) {
+        case WM_INITDIALOG: {
+            std::copy(&g_set.slots[0][0], &g_set.slots[0][0] + kSlotSets * kSlots, &g_slotsEdit[0][0]);
+            HWND combo = GetDlgItem(dlg, IDC_SL_LANG);
+            AddItem(combo, SlotTargetName(kSlotNone));
+            AddItem(combo, SlotTargetName(-1));
+            for (int i = 0; i < kLangCount; ++i) AddItem(combo, SlotTargetName(i));
+            FillSlotList(dlg, g_slotSet * kSlots);
+            ShowSlotLanguage(dlg);
+            return TRUE;
+        }
+        case WM_COMMAND:
+            switch (LOWORD(wp)) {
+                case IDC_SL_LIST:
+                    if (HIWORD(wp) == LBN_SELCHANGE) ShowSlotLanguage(dlg);
+                    return TRUE;
+                case IDC_SL_LANG:
+                    if (HIWORD(wp) == CBN_SELCHANGE) {
+                        HWND list = GetDlgItem(dlg, IDC_SL_LIST);
+                        int row = static_cast<int>(SendMessageW(list, LB_GETCURSEL, 0, 0));
+                        int pick = static_cast<int>(SendDlgItemMessageW(dlg, IDC_SL_LANG, CB_GETCURSEL, 0, 0));
+                        if (row < 0 || pick < 0) return TRUE;
+                        g_slotsEdit[row / kSlots][row % kSlots] = pick == 0 ? kSlotNone : pick - 2;
+                        // change only that row, so the list keeps its place for screen readers
+                        SendMessageW(list, LB_DELETESTRING, static_cast<WPARAM>(row), 0);
+                        SendMessageW(list, LB_INSERTSTRING, static_cast<WPARAM>(row),
+                                     reinterpret_cast<LPARAM>(SlotRowText(row).c_str()));
+                        SendMessageW(list, LB_SETCURSEL, static_cast<WPARAM>(row), 0);
+                    }
+                    return TRUE;
+                case IDC_SL_DEFAULTS: {
+                    DefaultSlots(g_slotsEdit);
+                    int row = static_cast<int>(SendDlgItemMessageW(dlg, IDC_SL_LIST, LB_GETCURSEL, 0, 0));
+                    FillSlotList(dlg, row < 0 ? 0 : row);
+                    ShowSlotLanguage(dlg);
+                    Say(L"The usual keys are back. OK keeps them.");
+                    return TRUE;
+                }
+                case IDOK:
+                    std::copy(&g_slotsEdit[0][0], &g_slotsEdit[0][0] + kSlotSets * kSlots, &g_set.slots[0][0]);
+                    SaveSlots(g_set);  // before the main window, coming back to the front, reads the file
+                    EndDialog(dlg, IDOK);
+                    return TRUE;
+                case IDCANCEL:
+                    EndDialog(dlg, IDCANCEL);
+                    return TRUE;
+                default:
+                    break;
+            }
+            break;
+    }
+    return FALSE;
+}
+
+bool ChooseSlots(HWND owner) {
+    if (DialogBoxW(g_inst, MAKEINTRESOURCEW(IDD_SLOTS), owner, SlotsProc) != IDOK) return false;
+    UpdateLanguageMenuText();
+    return true;
+}
+
+void SaveOptions();
+
 INT_PTR CALLBACK SettingsProc(HWND dlg, UINT msg, WPARAM wp, LPARAM) {
     switch (msg) {
         case WM_INITDIALOG: {
@@ -1252,19 +1583,29 @@ INT_PTR CALLBACK SettingsProc(HWND dlg, UINT msg, WPARAM wp, LPARAM) {
             HWND enc = GetDlgItem(dlg, IDC_S_ENC);
             for (const wchar_t* n : kEncodingNames) AddItem(enc, n);
             SendMessageW(enc, CB_SETCURSEL, static_cast<WPARAM>(g_set.newEncoding), 0);
+            HWND speech = GetDlgItem(dlg, IDC_S_SPEECH);
+            AddItem(speech, L"The running screen reader, else Windows");
+            AddItem(speech, L"Windows notifications only");
+            SendMessageW(speech, CB_SETCURSEL, static_cast<WPARAM>(g_set.speech), 0);
             CheckDlgButton(dlg, IDC_S_ANNOUNCE, g_set.announce ? BST_CHECKED : BST_UNCHECKED);
             CheckDlgButton(dlg, IDC_S_ONTOP, g_set.onTop ? BST_CHECKED : BST_UNCHECKED);
             return TRUE;
         }
         case WM_COMMAND:
+            if (LOWORD(wp) == IDC_S_SLOTS) {
+                ChooseSlots(dlg);  // saved at once, whatever happens to this dialog
+                return TRUE;
+            }
             if (LOWORD(wp) == IDOK) {
                 auto sel = [&](int id) { return static_cast<int>(SendDlgItemMessageW(dlg, id, CB_GETCURSEL, 0, 0)); };
                 g_set.startLang = Clamp(sel(IDC_S_START) - 2, -2, kLangCount - 1);
                 g_set.toggleKey = Clamp(sel(IDC_S_TOGGLE), 0, kToggleKeyCount - 1);
                 g_set.englishWindows = Clamp(sel(IDC_S_ENGLISH), 0, 1);
                 g_set.newEncoding = Clamp(sel(IDC_S_ENC), 0, sulekhani::editor::kEncodingCount - 1);
+                g_set.speech = Clamp(sel(IDC_S_SPEECH), 0, 1);
                 g_set.announce = IsDlgButtonChecked(dlg, IDC_S_ANNOUNCE) == BST_CHECKED;
                 g_set.onTop = IsDlgButtonChecked(dlg, IDC_S_ONTOP) == BST_CHECKED;
+                SaveOptions();  // before the main window, coming back to the front, reads the file
                 EndDialog(dlg, IDOK);
                 return TRUE;
             }
@@ -1279,13 +1620,22 @@ INT_PTR CALLBACK SettingsProc(HWND dlg, UINT msg, WPARAM wp, LPARAM) {
 
 void BuildAccelerators();
 
+void SaveOptions() {
+    SaveInt(L"StartLanguage", g_set.startLang);
+    SaveInt(L"ToggleKey", g_set.toggleKey);
+    SaveInt(L"EnglishUsesWindowsKeyboard", g_set.englishWindows);
+    SaveInt(L"NewFileEncoding", g_set.newEncoding);
+    SaveInt(L"Speech", g_set.speech);
+    SaveInt(L"Announce", g_set.announce);
+    SaveInt(L"AlwaysOnTop", g_set.onTop);
+}
+
 void OpenSettings() {
     if (DialogBoxW(g_inst, MAKEINTRESOURCEW(IDD_SETTINGS), g_main, SettingsProc) != IDOK) return;
     BuildAccelerators();
     UpdateToggleMenuText();
     ApplyOnTop();
     ApplyImeAll();
-    SaveSettings(g_set);
     Tell(L"Settings saved");
 }
 
@@ -1304,7 +1654,8 @@ void ChooseEditorFont() {
     g_set.fontFace = lf.lfFaceName;
     g_set.fontTenths = Clamp(cf.iPointSize, 60, 1440);
     ApplyFont();
-    SaveSettings(g_set);
+    SaveStr(L"Font", g_set.fontFace);
+    SaveInt(L"FontSize", g_set.fontTenths);
 }
 
 // ---------------------------------------------------------------------------
@@ -1330,6 +1681,12 @@ bool TransformSelection(F f, const wchar_t* what) {
     if (!all) SetSel(sel.cpMin, sel.cpMin + static_cast<LONG>(out.size()));
     Tell(std::wstring(what) + (all ? L" in the whole document" : L" in the selection") + L". Ctrl+Z undoes it.");
     return true;
+}
+
+void ConvertOldFontText(int font) {
+    std::wstring what = std::wstring(L"Converted ") + kLegacyFontNames[font] + L" text to Unicode " + kLegacyFontScripts[font];
+    TransformSelection([font](const std::u16string& t) { return ConvertOldFont(font, t); }, what.c_str());
+    RememberOldFont(font);
 }
 
 char16_t DigitZero(int lang) {
@@ -1394,8 +1751,9 @@ void StartEditor(const std::wstring& args) {
 }
 
 // The editor's own key changes for the current language: a small text file (the same
-// format as Sulekhanee's "my keys", D21), opened in a new editor window. Saving it there
-// changes the keys of every editor window at once; nothing outside the editor changes.
+// format as Sulekhanee's "my keys", D21), opened in a new editor window. After it is saved
+// there, each editor window reads it again when it comes to the front or switches to that
+// language (Reload my keys does it at once); nothing outside the editor changes.
 void EditKeys() {
     int lang = g_lang >= 0 ? g_lang : g_set.lastIndian;
     std::wstring path = KeysPath(lang, true);
@@ -1409,7 +1767,8 @@ void EditKeys() {
         }
     }
     StartEditor(L"\"" + path + L"\"");
-    Tell(L"Opened the key file of " + std::wstring(kLangs[lang].english) + L" in a new window");
+    Tell(L"Opened the key file of " + std::wstring(kLangs[lang].english) +
+         L" in a new window. Save it there; this window uses it when you come back.");
 }
 
 void ReloadKeys() {
@@ -1429,7 +1788,9 @@ void About() {
     std::wstring t = std::wstring(kAppName) + L" " + kVersion +
                      L"\nPart of Sulekhanee Native Keyboard (GPL-3.0-or-later).\n\n"
                      L"Types every Sulekhanee language with its own keys and settings.\n"
-                     L"Nudi / Baraha conversion is based on ASCII2Unicode by Aravinda VK (GPL-3.0-or-later).";
+                     L"Nudi / Baraha conversion is based on ASCII2Unicode by Aravinda VK (GPL-3.0-or-later).\n"
+                     L"Kruti Dev, Bamini and Bijoy conversion is ported from legacy-fonts-to-unicode (MIT), "
+                     L"which builds on BharatType, aril and bijoy2unicode (MIT).";
     MessageBoxW(g_main, t.c_str(), L"About Sulekhanee Editor", MB_ICONINFORMATION);
 }
 
@@ -1466,6 +1827,11 @@ void BuildAccelerators() {
     add(FCONTROL | FSHIFT, 'U', IDM_CONV_LEGACY);
     add(FCONTROL | FSHIFT, 'C', IDM_WORDCOUNT);
     add(0, VK_F1, IDM_MANUAL);
+    // Alt+1 .. Alt+9, Alt+0 and Alt+Minus (D35). The menus' access keys are letters, so
+    // these never clash with them; AltGr (Ctrl+Alt) does not match an Alt accelerator.
+    for (int k = 0; k < kSlots; ++k) add(FALT, static_cast<WORD>(k == 9 ? '0' : '1' + k), static_cast<WORD>(IDM_SLOT_FIRST + k));
+    add(FALT, VK_OEM_MINUS, IDM_LANG_PAGE);
+    add(FALT, VK_SUBTRACT, IDM_LANG_PAGE);
     const ToggleKey& k = kToggleKeys[g_set.toggleKey];
     if (k.vk) add(k.mods, static_cast<WORD>(k.vk), IDM_LANG_TOGGLE);
     if (g_accel) DestroyAcceleratorTable(g_accel);
@@ -1474,6 +1840,7 @@ void BuildAccelerators() {
 
 void SetZoom(int z) {
     g_set.zoom = Clamp(z, 10, 500);
+    SaveInt(L"Zoom", g_set.zoom);
     ApplyZoom();
     UpdateStatus();
     Tell(L"Zoom " + std::to_wstring(g_set.zoom) + L"%");
@@ -1482,6 +1849,18 @@ void SetZoom(int z) {
 void OnCommand(UINT id) {
     if (id >= IDM_LANG_FIRST && id < IDM_LANG_FIRST + static_cast<UINT>(kLangCount)) {
         SetLanguage(static_cast<int>(id - IDM_LANG_FIRST), true);
+        return;
+    }
+    if (id >= IDM_SLOT_FIRST && id < IDM_SLOT_FIRST + static_cast<UINT>(kSlots)) {
+        ChooseSlot(static_cast<int>(id - IDM_SLOT_FIRST));
+        return;
+    }
+    if (id >= IDM_OPENOLD_FIRST && id < IDM_OPENOLD_FIRST + static_cast<UINT>(kLegacyFontCount)) {
+        OpenOldFontFile(static_cast<int>(id - IDM_OPENOLD_FIRST));
+        return;
+    }
+    if (id >= IDM_CONV_FIRST && id < IDM_CONV_FIRST + static_cast<UINT>(kLegacyFontCount)) {
+        ConvertOldFontText(static_cast<int>(id - IDM_CONV_FIRST));
         return;
     }
     if (id >= IDM_ENC_FIRST && id < IDM_ENC_FIRST + 5) {
@@ -1500,7 +1879,7 @@ void OnCommand(UINT id) {
             Message(p + L" no longer exists. It is taken off the list.", MB_ICONINFORMATION);
             g_set.recent.erase(g_set.recent.begin() + static_cast<long>(i));
             BuildRecentMenu();
-            SaveSettings(g_set);
+            SaveRecent(g_set.recent);
             return;
         }
         OpenPath(p);
@@ -1510,7 +1889,6 @@ void OnCommand(UINT id) {
         case IDM_NEW: NewDocument(); break;
         case IDM_NEWWINDOW: StartEditor(L""); break;
         case IDM_OPEN: OpenFile(); break;
-        case IDM_OPENLEGACY: OpenLegacyFile(); break;
         case IDM_SAVE: Save(false); break;
         case IDM_SAVEAS: Save(true); break;
         case IDM_EXPORTDOCX: ExportDocx(); break;
@@ -1536,6 +1914,7 @@ void OnCommand(UINT id) {
         case IDM_TIMEDATE: InsertTimeDate(); break;
         case IDM_WORDWRAP:
             g_set.wordWrap = !g_set.wordWrap;
+            SaveInt(L"WordWrap", g_set.wordWrap);
             ApplyWrap();
             Tell(g_set.wordWrap ? L"Word wrap on" : L"Word wrap off");
             break;
@@ -1545,12 +1924,14 @@ void OnCommand(UINT id) {
         case IDM_ZOOMRESET: SetZoom(100); break;
         case IDM_STATUSBAR:
             g_set.statusBar = !g_set.statusBar;
+            SaveInt(L"StatusBar", g_set.statusBar);
             ShowWindow(g_status, g_set.statusBar ? SW_SHOW : SW_HIDE);
             Layout();
             UpdateStatus();
             break;
         case IDM_ONTOP:
             g_set.onTop = !g_set.onTop;
+            SaveInt(L"AlwaysOnTop", g_set.onTop);
             ApplyOnTop();
             Tell(g_set.onTop ? L"Always on top" : L"Not on top");
             break;
@@ -1559,13 +1940,18 @@ void OnCommand(UINT id) {
         case IDM_LANG_NEXT: StepLanguage(1); break;
         case IDM_LANG_PREV: StepLanguage(-1); break;
         case IDM_LANG_ENGLISH: SetLanguage(-1, true); break;
+        case IDM_LANG_PAGE: NextSlotSet(); break;
+        case IDM_SLOTS:
+            if (ChooseSlots(g_main)) Tell(SlotSetSummary(g_slotSet));
+            break;
         case IDM_KEYS_EDIT: EditKeys(); break;
         case IDM_KEYS_RELOAD: ReloadKeys(); break;
         case IDM_KEYS_PAGE: OpenBeside(L"KEYBOARDS.html"); break;
-        case IDM_CONV_LEGACY:
-            TransformSelection([](const std::u16string& s) { return sulekhani::editor::KannadaLegacyToUnicode(s); },
-                               L"Converted Nudi / Baraha text to Unicode");
+        case IDM_CONV_LEGACY: {
+            int font = OldFontOf(g_lang >= 0 ? g_lang : g_set.lastIndian);
+            ConvertOldFontText(font >= 0 ? font : g_set.legacyFont);
             break;
+        }
         case IDM_DIGITS_ASCII:
             TransformSelection([](const std::u16string& s) { return sulekhani::editor::IndicDigitsToAscii(s); },
                                L"Digits changed to 0-9");
@@ -1677,6 +2063,85 @@ int RunSelfTest(const std::wstring& out) {
     FeedKey({E, 0, 0});
     expect("kn e after an existing ka", GetAllText(false), u"ಕೆ");
 
+    // Alt+number keys (D35): the accelerators, then what the keys do
+    {
+        int n = CopyAcceleratorTableW(g_accel, nullptr, 0);
+        std::vector<ACCEL> acc(static_cast<size_t>(n > 0 ? n : 0));
+        if (n > 0) CopyAcceleratorTableW(g_accel, acc.data(), n);
+        auto cmdOf = [&](BYTE mods, WORD key) {
+            for (const ACCEL& a : acc)
+                if ((a.fVirt & (FVIRTKEY | FSHIFT | FCONTROL | FALT)) == (mods | FVIRTKEY) && a.key == key) return static_cast<int>(a.cmd);
+            return -1;
+        };
+        bool ok = cmdOf(FALT, '1') == IDM_SLOT_FIRST && cmdOf(FALT, '9') == IDM_SLOT_FIRST + 8 &&
+                  cmdOf(FALT, '0') == IDM_SLOT_FIRST + 9 && cmdOf(FALT, VK_OEM_MINUS) == IDM_LANG_PAGE &&
+                  cmdOf(FCONTROL | FALT, '1') == -1;
+        expect("Alt+1..Alt+0 and Alt+Minus keys (not Ctrl+Alt)", ok ? u"yes" : u"no", u"yes");
+    }
+    {
+        // every menu's access keys are unique, and none of the menu bar's is a digit or a
+        // minus, so Alt+number and Alt+Minus never open a menu instead
+        std::wstring clash;
+        std::vector<HMENU> todo = {GetMenu(g_main)};
+        while (!todo.empty()) {
+            HMENU m = todo.back();
+            todo.pop_back();
+            std::wstring seen;
+            for (int i = 0, n = GetMenuItemCount(m); i < n; ++i) {
+                if (HMENU sub = GetSubMenu(m, i)) todo.push_back(sub);
+                wchar_t text[256] = {};
+                GetMenuStringW(m, static_cast<UINT>(i), text, 256, MF_BYPOSITION);
+                for (const wchar_t* p = text; *p; ++p) {
+                    if (*p != L'&') continue;
+                    if (p[1] == L'&') {
+                        ++p;
+                        continue;
+                    }
+                    wchar_t k = static_cast<wchar_t>(towlower(p[1]));
+                    if (seen.find(k) != std::wstring::npos) clash += std::wstring(L" ") + text;
+                    if (m == GetMenu(g_main) && (iswdigit(k) || k == L'-')) clash += std::wstring(L" ") + text;
+                    seen += k;
+                    break;
+                }
+            }
+        }
+        expect("menu access keys are unique", clash.empty() ? u"" : U(clash), u"");
+        HMENU sub = LanguageSubMenu();
+        expect("Select language submenu", sub && GetMenuItemCount(sub) == kLangCount + 1 ? u"yes" : u"no", u"yes");
+    }
+    {
+        int hi = -1, gu = -1;
+        for (int i = 0; i < kLangCount; ++i) {
+            if (std::wstring(kLangs[i].id) == L"HI") hi = i;
+            if (std::wstring(kLangs[i].id) == L"GU") gu = i;
+        }
+        g_slotSet = 0;
+        OnCommand(IDM_SLOT_FIRST + 2);
+        expect("Alt+3 is Hindi", U(LangLabel(g_lang)), U(LangLabel(hi)));
+        OnCommand(IDM_SLOT_FIRST + 9);
+        expect("Alt+0 is English", U(LangLabel(g_lang)), u"English");
+        OnCommand(IDM_LANG_PAGE);
+        OnCommand(IDM_SLOT_FIRST + 0);
+        expect("Alt+Minus, then Alt+1 is Gujarati", U(LangLabel(g_lang)), U(LangLabel(gu)));
+        OnCommand(IDM_SLOT_FIRST + 6);  // no language on set 2's Alt+7: nothing changes
+        expect("an Alt+number key with no language", U(LangLabel(g_lang)), U(LangLabel(gu)));
+        OnCommand(IDM_LANG_PAGE);
+        expect("Alt+Minus again is set 1", g_slotSet == 0 ? u"yes" : u"no", u"yes");
+        int row[kSlots];
+        std::copy(g_set.slots[0], g_set.slots[0] + kSlots, row);
+        expect("Alt keys saved as text", U(SlotsToString(g_set.slots[0])), u"KN,SA,HI,MR,KOK,TE,TA,ML,PA,EN");
+        SlotsFromString(L"TA,-,EN", row);
+        expect("Alt keys read from text", U(SlotsToString(row)), u"TA,-,EN,-,-,-,-,-,-,-");
+
+        // Kruti Dev text with Hindi on: Ctrl+Shift+U picks Kruti Dev; Undo takes it back
+        SetAllText(u"fdlku");
+        SetLanguage(hi, false);
+        OnCommand(IDM_CONV_LEGACY);
+        expect("Kruti Dev to Unicode (font of the language)", GetAllText(false), u"किसान");
+        SendMessageW(g_edit, EM_UNDO, 0, 0);
+        expect("Undo of the Kruti Dev conversion", GetAllText(false), u"fdlku");
+    }
+
     // Nudi / Baraha conversion of the whole text, then Undo
     SetAllText(u"ªÀµÀð");
     TransformSelection([](const std::u16string& t) { return sulekhani::editor::KannadaLegacyToUnicode(t); }, L"Converted");
@@ -1720,6 +2185,44 @@ int RunSelfTest(const std::wstring& out) {
 
 // ---------------------------------------------------------------------------
 // Main window
+
+// What only this window knows, written when it closes.
+void SaveSession() {
+    SaveInt(L"LastLanguage", g_set.lastLang);
+    SaveInt(L"LastIndianLanguage", g_set.lastIndian);
+    SaveInt(L"Left", g_set.place.left);
+    SaveInt(L"Top", g_set.place.top);
+    SaveInt(L"Width", g_set.place.right);
+    SaveInt(L"Height", g_set.place.bottom);
+    SaveInt(L"Maximized", g_set.maximized);
+}
+
+// Settings another editor window may have changed, read again when this one comes to the
+// front (D35).
+void ReloadSharedSettings() {
+    if (g_selfTest) return;
+    Settings n = LoadSettings();
+    bool keys = n.toggleKey != g_set.toggleKey;
+    bool ime = n.englishWindows != g_set.englishWindows;
+    g_set.startLang = n.startLang;
+    g_set.toggleKey = n.toggleKey;
+    g_set.englishWindows = n.englishWindows;
+    g_set.newEncoding = n.newEncoding;
+    g_set.announce = n.announce;
+    g_set.speech = n.speech;
+    g_set.legacyFont = n.legacyFont;
+    std::copy(&n.slots[0][0], &n.slots[0][0] + kSlotSets * kSlots, &g_set.slots[0][0]);
+    if (n.recent != g_set.recent) {
+        g_set.recent = n.recent;
+        BuildRecentMenu();
+    }
+    if (keys) {
+        BuildAccelerators();
+        UpdateToggleMenuText();
+    }
+    if (ime) ApplyImeAll();
+    UpdateLanguageMenuText();
+}
 
 void RememberPlacement() {
     WINDOWPLACEMENT wp = {};
@@ -1767,6 +2270,7 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             return 0;
         case WM_ACTIVATE:
             if (LOWORD(wp) != WA_INACTIVE) {
+                ReloadSharedSettings();
                 if (g_lang >= 0 && g_engines[g_lang]) LoadKeys(g_lang, false);  // the key file may have been saved elsewhere
                 g_lastHwnd = nullptr;
                 g_eatAltUp = false;
@@ -1801,7 +2305,7 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             if (!ConfirmDiscard()) return 0;
             RememberPlacement();
             g_set.lastLang = g_lang;
-            SaveSettings(g_set);
+            SaveSession();
             DestroyWindow(hwnd);
             return 0;
         case WM_DROPFILES: {
@@ -1831,6 +2335,7 @@ bool InOurWindows(HWND h) {
 
 int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int show) {
     g_inst = inst;
+    CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);  // JAWS speech (FSAPI) is a COM object
     int argc = 0;
     LPWSTR* argv = CommandLineToArgvW(GetCommandLineW(), &argc);
     std::wstring selfTestOut;

@@ -140,24 +140,37 @@ Windows.</p>
 <tr><th scope="col">Keys</th><th scope="col">What they do</th></tr>
 <tr><td>F12</td><td>Switch between English and your language (the last one used). Settable in Tools, Settings.</td></tr>
 <tr><td>Ctrl+F12, Ctrl+Shift+F12</td><td>Next / previous language (all 13 and English).</td></tr>
+<tr><td>Alt+1 to Alt+9, Alt+0</td><td>Choose a language directly. Usually Alt+1 Kannada, Alt+2 Sanskrit, Alt+3 Hindi,
+Alt+4 Marathi, Alt+5 Konkani, Alt+6 Telugu, Alt+7 Tamil, Alt+8 Malayalam, Alt+9 Punjabi, Alt+0 English.</td></tr>
+<tr><td>Alt+Minus</td><td>The next set of Alt+number keys: usually Alt+1 Gujarati, Alt+2 Bengali, Alt+3 Assamese,
+Alt+4 Odia, Alt+0 English. The editor says what is on the set; press Alt+Minus again to go back.</td></tr>
 <tr><td>Ctrl+Shift+W</td><td>Say the line, column and language.</td></tr>
 <tr><td>Ctrl+N, Ctrl+Shift+N, Ctrl+O, Ctrl+S, Ctrl+Shift+S</td><td>New, new window, open, save, save as.</td></tr>
 <tr><td>Ctrl+Shift+E</td><td>Export to Word (.docx).</td></tr>
 <tr><td>Ctrl+F, F3, Shift+F3, Ctrl+H, Ctrl+G</td><td>Find, find next, find previous, replace, go to line.</td></tr>
-<tr><td>Ctrl+Shift+U</td><td>Nudi / Baraha Kannada to Unicode (the selection, or the whole text).</td></tr>
+<tr><td>Ctrl+Shift+U</td><td>Old font text to Unicode (the selection, or the whole text), with the font of the
+language in use: Nudi / Baraha for Kannada, Kruti Dev for Hindi, Marathi, Sanskrit and Konkani, Bamini for
+Tamil, Bijoy for Bengali and Assamese.</td></tr>
 <tr><td>Ctrl+Shift+C</td><td>Word count.</td></tr>
 <tr><td>Ctrl+Plus, Ctrl+Minus, Ctrl+0</td><td>Zoom in, zoom out, normal size.</td></tr>
 <tr><td>Ctrl+Shift+T</td><td>Always on top, on or off.</td></tr>
 <tr><td>F5, Ctrl+P, F1</td><td>Time and date, print, this manual.</td></tr>
 </table>
 <p>The window title and the status bar show the language; when it changes, the screen reader says
-it. Typing follows the same rule as the keyboards (section 1), and the text before the cursor is read
+it. <em>Language, Select language</em> lists every language, with its Alt+number key. Typing follows the same rule as the keyboards (section 1), and the text before the cursor is read
 from the document, so a vowel after a consonant is always a matra.</p>
 <dl>
-<dt>Nudi and Baraha (ASCII / ANSI) text</dt>
-<dd>Text typed with the Nudi or Baraha Kannada fonts looks like Latin letters elsewhere. Paste it
-and press Ctrl+Shift+U, or use <em>File, Open Nudi or Baraha file</em> for a whole .txt file (the
-original file is not changed; save the result under a new name). Ctrl+Z undoes a conversion.</dd>
+<dt>Choose the languages of the Alt+number keys</dt>
+<dd><em>Language, Choose the languages of the Alt+number keys</em> (also a button in Tools, Settings)
+lists the 20 keys (two sets of Alt+1 to Alt+0). Choose a key in the list, then its language below it,
+or "(no language)". A language may be on several keys. <em>Restore the usual keys</em> puts the usual
+languages back. OK saves them.</dd>
+<dt>Old font (ASCII / ANSI) text</dt>
+<dd>Text typed with old fonts looks like Latin letters elsewhere. Paste it and press Ctrl+Shift+U, or
+choose the font in <em>Tools, Old font text to Unicode</em>: Nudi or Baraha (Kannada), Kruti Dev or
+DevLys 010 (Hindi, Marathi, Sanskrit), Bamini (Tamil), Bijoy or SutonnyMJ (Bengali). For a whole .txt
+file use <em>File, Open old-font file</em> (the original file is not changed; save the result under a
+new name). Ctrl+Z undoes a conversion.</dd>
 <dt>Export to Word</dt>
 <dd>Writes a .docx with one paragraph per line, in the editor's font and size. Word, LibreOffice and
 Google Docs open it.</dd>
@@ -170,9 +183,16 @@ Google Docs open it.</dd>
 for example <code>Shift+7 = &amp;</code>. Save it, and the editor uses it at once. Your keyboards
 in other programs do not change.</dd>
 <dt>Settings (Tools, Settings)</dt>
-<dd>Language at start, the switching key, whether English uses the editor's own US keys or the
-Windows keyboard, the encoding of new files, saying the language name, always on top. They are kept
-in <code>%APPDATA%\Sulekhanee\Editor\editor.ini</code> and belong to the editor alone.</dd>
+<dd>Languages and keys: language at start, the switching key, whether English uses the editor's own US
+keys or the Windows keyboard, and the languages of the Alt+number keys. Files: the encoding of new files.
+Speech and window: saying the language name, where spoken messages go, always on top. They are kept in
+<code>%APPDATA%\Sulekhanee\Editor\editor.ini</code>, saved as soon as you change them, and belong to
+the editor alone.</dd>
+<dt>Spoken messages</dt>
+<dd>When NVDA or JAWS is running, the editor speaks through it directly (for NVDA, only when the file
+<code>nvdaControllerClient64.dll</code> from NVDA's developer kit is in the editor's folder). Otherwise
+it speaks through Windows, which NVDA, Narrator and recent JAWS read. If a message is not spoken, set
+<em>Spoken messages go to</em> to <em>Windows notifications only</em>.</dd>
 </dl>
 
 <h2 id="reader">7. Screen readers</h2>
@@ -218,7 +238,9 @@ Input Composition ನಲ್ಲಿ "Report changes to the composition string" ಗ
 <li>ಎಲ್ಲಾ ಕೀಗಳ ಪಟ್ಟಿ: <a href="KEYBOARDS.html">KEYBOARDS.html</a>.</li>
 <li>ಸುಲೇಖನೀ ಎಡಿಟರ್: ಸ್ಟಾರ್ಟ್ ಮೆನುವಿನಲ್ಲಿ Sulekhanee Editor. ಇದರ ಕೀಗಳು ಮತ್ತು ಸೆಟ್ಟಿಂಗ್‌ಗಳು ಇದಕ್ಕೆ ಮಾತ್ರ; ವಿಂಡೋಸ್‌ನ
 ಕೀಬೋರ್ಡ್‌ಗಳಿಗೆ ಸಂಬಂಧವಿಲ್ಲ. F12 ಇಂಗ್ಲಿಷ್ ಮತ್ತು ನಿಮ್ಮ ಭಾಷೆ ನಡುವೆ ಬದಲಿಸುತ್ತದೆ; Ctrl+F12 ಎಲ್ಲಾ ಭಾಷೆಗಳ ಮೂಲಕ ಹೋಗುತ್ತದೆ.
-ನುಡಿ / ಬರಹ ಪಠ್ಯವನ್ನು ಯುನಿಕೋಡ್‌ಗೆ: Ctrl+Shift+U. ವರ್ಡ್ (.docx) ಆಗಿ ಉಳಿಸಲು: Ctrl+Shift+E.</li>
+Alt+1 ರಿಂದ Alt+0 ನೇರವಾಗಿ ಭಾಷೆಯನ್ನು ಆರಿಸುತ್ತವೆ; Alt+Minus ಮುಂದಿನ ಭಾಷೆಗಳ ಗುಂಪಿಗೆ ಹೋಗುತ್ತದೆ;
+ಯಾವ ಕೀಲಿಗೆ ಯಾವ ಭಾಷೆ ಎಂಬುದನ್ನು Language ಮೆನ್ಯುವಿನಲ್ಲಿ ನೀವೇ ಆರಿಸಬಹುದು. Language, Select language ಉಪಮೆನ್ಯುವಿನಲ್ಲಿ
+ಎಲ್ಲಾ ಭಾಷೆಗಳಿವೆ. ಹಳೆಯ ಫಾಂಟ್ (ನುಡಿ / ಬರಹ, ಕೃತಿದೇವ್, ಬಾಮಿನಿ, ಬಿಜಯ್) ಪಠ್ಯವನ್ನು ಯುನಿಕೋಡ್‌ಗೆ: Ctrl+Shift+U. ವರ್ಡ್ (.docx) ಆಗಿ ಉಳಿಸಲು: Ctrl+Shift+E.</li>
 <li>ಯಾವುದೇ ಕೀಗೆ ಬೇಕಾದ ಅಕ್ಷರ ಹೊಂದಿಸಲು: Settings ನಲ್ಲಿ "Edit layout" ಒತ್ತಿ, ಕೀ ಆಯ್ಕೆ ಮಾಡಿ, ಅಕ್ಷರ ಟೈಪ್ ಮಾಡಿ
 "Save" ಒತ್ತಿ. ಸ್ವರವಾದರೆ "Vowel" ಗುರುತು ಹಾಕಿ ಮಾತ್ರೆಯನ್ನೂ ಕೊಡಿ.</li>
 </ul>

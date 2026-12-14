@@ -37,6 +37,13 @@ static void Legacy(const char* cp1252, const std::u16string& want) {
     Check(got == want, cp1252);
 }
 
+static void Old(std::u16string (*f)(std::u16string_view), const char* cp1252, const std::u16string& want,
+                const char* what) {
+    const std::u16string got = f(Cp1252ToUnicode(cp1252));
+    if (got != want) std::printf("  got%s\n  want%s\n", Show(got).c_str(), Show(want).c_str());
+    Check(got == want, what);
+}
+
 static uint32_t Le32(const std::string& s, size_t i) {
     return static_cast<unsigned char>(s[i]) | static_cast<unsigned char>(s[i + 1]) << 8 |
            static_cast<unsigned char>(s[i + 2]) << 16 | static_cast<uint32_t>(static_cast<unsigned char>(s[i + 3])) << 24;
@@ -88,6 +95,21 @@ int main() {
         Check(got == u"\u0C95", "U+F050 U+F0C0 = KA");
     }
     Check(Cp1252ToUnicode("\x80\x96") == u"\u20AC\u2013", "cp1252 high range");
+
+    // Kruti Dev 010
+    Old(KrutiDevToUnicode, "dk;Z", u"\u0915\u093E\u0930\u094D\u092F", "Kruti Dev karya (reph)");
+    Old(KrutiDevToUnicode, "/keZ", u"\u0927\u0930\u094D\u092E", "Kruti Dev dharma");
+    Old(KrutiDevToUnicode, "fdlku", u"\u0915\u093F\u0938\u093E\u0928", "Kruti Dev kisan (short i)");
+    Old(KrutiDevToUnicode, "fgUnh", u"\u0939\u093F\u0928\u094D\u0926\u0940", "Kruti Dev hindi");
+    Old(KrutiDevToUnicode, "Hkkjr", u"\u092D\u093E\u0930\u0924", "Kruti Dev bharat");
+    Old(KrutiDevToUnicode, "Ldwy", u"\u0938\u094D\u0915\u0942\u0932", "Kruti Dev school");
+    Check(KrutiDevToUnicode(u"\uF064\uF06B") == u"\u0915\u093E", "Kruti Dev in a symbol font");
+    // Bamini (Tamil)
+    Old(BaminiToUnicode, "jkpo;", u"\u0BA4\u0BAE\u0BBF\u0BB4\u0BCD", "Bamini tamil");
+    Old(BaminiToUnicode, "nkhop", u"\u0BAE\u0BCA\u0BB4\u0BBF", "Bamini mozhi (split o sign)");
+    // Bijoy (Bengali)
+    Old(BijoyToUnicode, "evsjv", u"\u09AC\u09BE\u0982\u09B2\u09BE", "Bijoy bangla");
+    Old(BijoyToUnicode, "\x87mvbvi", u"\u09B8\u09CB\u09A8\u09BE\u09B0", "Bijoy sonar (o sign)");
 
     // digits
     Check(IndicDigitsToAscii(u"\u0CE7\u0CE8 \u0967 \u0BEF") == u"12 1 9", "Indic digits to 0-9");
