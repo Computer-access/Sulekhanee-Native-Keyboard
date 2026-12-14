@@ -411,6 +411,17 @@ void CTextService::NoteUnhandledKey(WPARAM vk) {
         return;
     }
     Disarm();  // R3.3: Space, Enter, Tab, arrows, shortcuts end the syllable
+    // D36: Space, Enter and Tab put a known word boundary before the caret. Remember
+    // it: Chromium apps (Chrome, Edge, Electron) update their TSF document a little
+    // later, so right after Space the document could still show the consonant
+    // before it, and the next vowel key wrote a matra instead of the vowel.
+    if ((vk == VK_SPACE || vk == VK_RETURN || vk == VK_TAB) && GetKeyState(VK_CONTROL) >= 0 &&
+        GetKeyState(VK_MENU) >= 0) {
+        armedCtx_ = FocusContext();  // AddRef'd (or null)
+        armed_ = armedCtx_ != nullptr;
+        if (armed_) recent_ = u" ";
+        DBG("word boundary (vk=%02X)", (unsigned)vk);
+    }
 }
 
 void CTextService::OnBackspace() {

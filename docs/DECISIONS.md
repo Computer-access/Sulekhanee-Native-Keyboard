@@ -211,6 +211,20 @@ Now: nothing writes a Sulekhanee KLID into Substitutes (HKCU or the sign-in scre
 HKU\.DEFAULT); installer, langlist.ps1 and Settings set such an entry back to 00000409.
 Takes effect at the next sign-in.
 
+## D36. Space, Enter and Tab leave a known word boundary (2026-12-14)
+Developer's report: after Alt+Shift, in some apps a vowel at the start of a word still
+comes out as the matra. Cause found: Space, Enter and Tab are typed by the app itself; the
+text service then forgot what was before the caret and, in Chromium apps (Chrome, Edge,
+Electron apps such as the Claude app, WhatsApp, Telegram), read the app's TSF document,
+which Chromium updates a little later - right after Space it could still end with the
+consonant before the Space, so the next vowel key wrote the matra (ಕ ೇ for ಕ ಏ). It depended
+on typing speed. Now these three keys leave "a word boundary is before the caret" in the
+text service's memory, which is used before the document in Chromium and IMM32 apps.
+Documents that are read directly (WPF, Word, Windows 11 Notepad) are not changed.
+Also found: "Let me use a different keyboard for each app window" (Windows setting, also in
+Sulekhanee Settings) makes Alt+Shift change the language of the current window only; every
+other window keeps its own language, and new windows start with the default one.
+
 ## D35. Sulekhanee Editor: Alt+number languages, spoken switches, more old fonts (developer 2026-12-13)
 The developer asked (in Kannada): Alt+1 to Alt+0 choose languages and Alt+- moves to the
 next page of languages; users put the languages they want on those keys; a separate

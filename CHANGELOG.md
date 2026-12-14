@@ -1,9 +1,21 @@
 # Changelog
 
-All notable changes to Sulekhanee Native Keyboard. Decisions D1-D35 are in
+All notable changes to Sulekhanee Native Keyboard. Decisions D1-D36 are in
 [docs/DECISIONS.md](docs/DECISIONS.md).
 
-## 3.7.0 - unreleased
+## 3.7.1 - unreleased
+### Fixed
+- In Chrome, Edge and apps built on them (the Claude app, WhatsApp, Telegram and others) a
+  vowel typed right after Space, Enter or Tab could come out as a matra (ಕ ೇ instead of
+  ಕ ಏ), depending on typing speed. These apps update their text a moment later; the
+  keyboard now remembers that a word ended instead of asking the app (D36).
+### Note
+- If "Let me use a different keyboard for each app window" is ticked in Sulekhanee
+  Settings (a Windows setting), Alt+Shift changes the language of the window you are in
+  only; other windows keep their own language and new windows start with the default.
+  Untick it to switch every window together.
+
+## 3.7.0 - released in 3.7.1
 ### Added
 - **Sulekhanee Editor** (Start menu, Sulekhanee Native Keyboard): a text editor for every
   Sulekhanee language, for screen reader users and sighted users (D34).
