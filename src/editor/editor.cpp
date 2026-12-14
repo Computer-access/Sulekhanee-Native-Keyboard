@@ -133,7 +133,7 @@ struct ToggleKey {
 };
 const ToggleKey kToggleKeys[] = {
     {VK_F12, 0, L"F12"}, {VK_F11, 0, L"F11"}, {VK_F9, 0, L"F9"}, {VK_F8, 0, L"F8"},
-    {VK_SPACE, FCONTROL, L"Ctrl+Space"}, {0, 0, L"No key (use the Language menu)"},
+    {VK_SPACE, FCONTROL, L"Ctrl+Space"}, {0, 0, L"No shortcut (use the Language menu)"},
 };
 const int kToggleKeyCount = sizeof(kToggleKeys) / sizeof(kToggleKeys[0]);
 
@@ -632,7 +632,7 @@ std::wstring SlotKeyOf(int lang) {
         int set = (g_slotSet + pass) % kSlotSets;
         for (int k = 0; k < kSlots; ++k)
             if (g_set.slots[set][k] == lang)
-                return pass == 0 ? SlotKeyName(k) : L"Set " + std::to_wstring(set + 1) + L", " + SlotKeyName(k);
+                return pass == 0 ? SlotKeyName(k) : L"Page " + std::to_wstring(set + 1) + L", " + SlotKeyName(k);
     }
     return L"";
 }
@@ -665,7 +665,7 @@ void BuildLanguageMenu() {
 void UpdateToggleMenuText() {
     HMENU menu = GetMenu(g_main);
     const ToggleKey& k = kToggleKeys[g_set.toggleKey];
-    std::wstring t = L"&Switch English / last language";
+    std::wstring t = L"&Switch between English and the last language";
     if (k.vk) t += std::wstring(L"\t") + k.name;
     ModifyMenuW(menu, IDM_LANG_TOGGLE, MF_BYCOMMAND | MF_STRING, IDM_LANG_TOGGLE, t.c_str());
 }
@@ -840,8 +840,8 @@ void StepLanguage(int dir) {  // -1 English, 0..n-1 in a ring
 void ChooseSlot(int k) {
     int lang = g_set.slots[g_slotSet][k];
     if (lang == kSlotNone) {
-        Tell(SlotKeyName(k) + L" has no language in set " + std::to_wstring(g_slotSet + 1) +
-             L". Language menu, Choose the languages of the Alt+number keys.");
+        Tell(SlotKeyName(k) + L" has no language on page " + std::to_wstring(g_slotSet + 1) +
+             L". To give it one: Language menu, Set up language shortcuts.");
         return;
     }
     SetLanguage(lang, true);
@@ -849,7 +849,7 @@ void ChooseSlot(int k) {
 }
 
 std::wstring SlotSetSummary(int set) {  // "Set 2: Alt+1 Gujarati, Alt+2 Bengali, ..."
-    std::wstring t = L"Set " + std::to_wstring(set + 1) + L" of the Alt+number keys:";
+    std::wstring t = L"Language shortcuts, page " + std::to_wstring(set + 1) + L":";
     bool any = false;
     for (int k = 0; k < kSlots; ++k) {
         int lang = g_set.slots[set][k];
@@ -857,7 +857,7 @@ std::wstring SlotSetSummary(int set) {  // "Set 2: Alt+1 Gujarati, Alt+2 Bengali
         t += std::wstring(any ? L", " : L" ") + SlotKeyName(k) + L" " + LangLabel(lang);
         any = true;
     }
-    if (!any) t += L" no languages";
+    if (!any) t += L" no languages yet";
     return t;
 }
 
@@ -1196,7 +1196,7 @@ bool WriteDocument(const std::wstring& path, Encoding enc) {
                                     nullptr, &lost);
         if (lost) {
             int r = MessageBoxW(g_main,
-                                L"Some letters of this document do not exist in the ANSI code page and would be "
+                                L"Some letters of this document cannot be saved in ANSI and would be "
                                 L"lost. Save it as UTF-8 instead?",
                                 kAppName, MB_YESNOCANCEL | MB_ICONWARNING);
             if (r == IDCANCEL) return false;
@@ -1482,7 +1482,7 @@ std::wstring SlotTargetName(int lang) {
 
 std::wstring SlotRowText(int row) {
     int set = row / kSlots, k = row % kSlots;
-    return L"Set " + std::to_wstring(set + 1) + L", " + SlotKeyName(k) + L": " + SlotTargetName(g_slotsEdit[set][k]);
+    return L"Page " + std::to_wstring(set + 1) + L", " + SlotKeyName(k) + L": " + SlotTargetName(g_slotsEdit[set][k]);
 }
 
 void FillSlotList(HWND dlg, int select) {
@@ -1538,7 +1538,7 @@ INT_PTR CALLBACK SlotsProc(HWND dlg, UINT msg, WPARAM wp, LPARAM) {
                     int row = static_cast<int>(SendDlgItemMessageW(dlg, IDC_SL_LIST, LB_GETCURSEL, 0, 0));
                     FillSlotList(dlg, row < 0 ? 0 : row);
                     ShowSlotLanguage(dlg);
-                    Say(L"The usual keys are back. OK keeps them.");
+                    Say(L"Default shortcuts restored. Press OK to keep them.");
                     return TRUE;
                 }
                 case IDOK:
@@ -1577,15 +1577,15 @@ INT_PTR CALLBACK SettingsProc(HWND dlg, UINT msg, WPARAM wp, LPARAM) {
             for (const ToggleKey& k : kToggleKeys) AddItem(toggle, k.name);
             SendMessageW(toggle, CB_SETCURSEL, static_cast<WPARAM>(g_set.toggleKey), 0);
             HWND eng = GetDlgItem(dlg, IDC_S_ENGLISH);
-            AddItem(eng, L"The editor's own US English keys");
-            AddItem(eng, L"The Windows keyboard that is on");
+            AddItem(eng, L"US English (built into the editor)");
+            AddItem(eng, L"The keyboard layout that is on in Windows");
             SendMessageW(eng, CB_SETCURSEL, static_cast<WPARAM>(g_set.englishWindows), 0);
             HWND enc = GetDlgItem(dlg, IDC_S_ENC);
             for (const wchar_t* n : kEncodingNames) AddItem(enc, n);
             SendMessageW(enc, CB_SETCURSEL, static_cast<WPARAM>(g_set.newEncoding), 0);
             HWND speech = GetDlgItem(dlg, IDC_S_SPEECH);
-            AddItem(speech, L"The running screen reader, else Windows");
-            AddItem(speech, L"Windows notifications only");
+            AddItem(speech, L"My screen reader (NVDA or JAWS), else Windows");
+            AddItem(speech, L"Windows only");
             SendMessageW(speech, CB_SETCURSEL, static_cast<WPARAM>(g_set.speech), 0);
             CheckDlgButton(dlg, IDC_S_ANNOUNCE, g_set.announce ? BST_CHECKED : BST_UNCHECKED);
             CheckDlgButton(dlg, IDC_S_ONTOP, g_set.onTop ? BST_CHECKED : BST_UNCHECKED);
@@ -1767,8 +1767,8 @@ void EditKeys() {
         }
     }
     StartEditor(L"\"" + path + L"\"");
-    Tell(L"Opened the key file of " + std::wstring(kLangs[lang].english) +
-         L" in a new window. Save it there; this window uses it when you come back.");
+    Tell(L"The keyboard layout file of " + std::wstring(kLangs[lang].english) +
+         L" is open in a new window. Change it, save it, and come back here to use it.");
 }
 
 void ReloadKeys() {
@@ -1776,10 +1776,10 @@ void ReloadKeys() {
     EngineFor(lang);
     std::vector<std::string> errors = LoadKeys(lang, true);
     if (errors.empty()) {
-        Tell(L"Keys of " + std::wstring(kLangs[lang].english) + L" reloaded");
+        Tell(L"Keyboard layout of " + std::wstring(kLangs[lang].english) + L" reloaded");
         return;
     }
-    std::wstring t = L"Some lines of the key file were not understood:\n";
+    std::wstring t = L"Some lines of the keyboard layout file could not be read:\n";
     for (size_t i = 0; i < errors.size() && i < 10; ++i) t += W(sulekhani::FromUtf8(errors[i])) + L"\n";
     Message(t, MB_ICONWARNING);
 }
@@ -1787,7 +1787,7 @@ void ReloadKeys() {
 void About() {
     std::wstring t = std::wstring(kAppName) + L" " + kVersion +
                      L"\nPart of Sulekhanee Native Keyboard (GPL-3.0-or-later).\n\n"
-                     L"Types every Sulekhanee language with its own keys and settings.\n"
+                     L"Types every Sulekhanee language with its own keyboard layouts and settings.\n"
                      L"Nudi / Baraha conversion is based on ASCII2Unicode by Aravinda VK (GPL-3.0-or-later).\n"
                      L"Kruti Dev, Bamini and Bijoy conversion is ported from legacy-fonts-to-unicode (MIT), "
                      L"which builds on BharatType, aril and bijoy2unicode (MIT).";

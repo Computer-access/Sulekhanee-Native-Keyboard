@@ -13,16 +13,21 @@ All notable changes to Sulekhanee Native Keyboard. Decisions D1-D35 are in
   - Nudi / Baraha (ASCII / ANSI) Kannada to Unicode, for pasted text or a whole file.
   - Export to Word (.docx), print, Find / Replace, Go to, encodings, word count, zoom, font,
     word wrap, recent files, digits to 0-9 or to the language's digits.
-  - Change a key for the editor only: Language, Change my keys.
-  - Alt+1 to Alt+0 choose languages, Alt+Minus moves to the next set of ten; choose which
-    language is on each key (Language, Choose the languages of the Alt+number keys) (D35).
-  - Language, Select language: every language in one submenu, with its Alt+number key.
+  - Change the keyboard layout for the editor only: Language, Change the keyboard layout
+    of this language.
+  - Language shortcuts: Alt+1 to Alt+0 switch to a language, Alt+Minus goes to the next page
+    of ten; choose the language of each shortcut (Language, Set up language shortcuts) (D35).
+  - Language, Select language: every language in one submenu, with its shortcut.
   - The screen reader says the language when it changes: NVDA and JAWS directly when they
     run, otherwise through Windows (Narrator too).
   - Old fonts to Unicode: Kruti Dev / DevLys 010 (Hindi, Marathi, Sanskrit), Bamini
     (Tamil), Bijoy / SutonnyMJ (Bengali), besides Nudi / Baraha; Ctrl+Shift+U picks the
     font of the language in use.
   - `run_from_source.cmd` builds the editor, runs its tests and starts it.
+  - Plain wording in the editor's menus, settings and spoken messages: "keyboard layout"
+    for what a key types, "shortcut" for Alt+1 to Alt+0, "page" for each group of ten
+    shortcuts, instead of "keys" and "set". The Kannada summary in the user manual is
+    rewritten in everyday Kannada.
 
 ## 3.6.5 - released in 3.7.0
 ### Fixed
