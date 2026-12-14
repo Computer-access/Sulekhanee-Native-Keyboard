@@ -133,22 +133,22 @@ so on).</p>
 <h2 id="editor">6. Sulekhanee Editor</h2>
 <p>A Notepad-style editor for every Sulekhanee language. Open it from the Start menu
 (<em>Sulekhanee Native Keyboard, Sulekhanee Editor</em>). It types with its own keys and its own
-settings: it does not use or change the keyboards installed in Windows, and its keys work only in
+settings: it does not use or change the keyboards installed in Windows, and its shortcuts work only in
 its own window, so nothing clashes with other programs. It does not matter which keyboard is on in
 Windows.</p>
 <table>
-<tr><th scope="col">Keys</th><th scope="col">What they do</th></tr>
+<tr><th scope="col">Shortcut</th><th scope="col">What it does</th></tr>
 <tr><td>F12</td><td>Switch between English and your language (the last one used). Settable in Tools, Settings.</td></tr>
 <tr><td>Ctrl+F12, Ctrl+Shift+F12</td><td>Next / previous language (all 13 and English).</td></tr>
-<tr><td>Alt+1 to Alt+9, Alt+0</td><td>Choose a language directly. Usually Alt+1 Kannada, Alt+2 Sanskrit, Alt+3 Hindi,
+<tr><td>Alt+1 to Alt+9, Alt+0</td><td>Language shortcuts: switch to a language directly. Usually Alt+1 Kannada, Alt+2 Sanskrit, Alt+3 Hindi,
 Alt+4 Marathi, Alt+5 Konkani, Alt+6 Telugu, Alt+7 Tamil, Alt+8 Malayalam, Alt+9 Punjabi, Alt+0 English.</td></tr>
-<tr><td>Alt+Minus</td><td>The next set of Alt+number keys: usually Alt+1 Gujarati, Alt+2 Bengali, Alt+3 Assamese,
-Alt+4 Odia, Alt+0 English. The editor says what is on the set; press Alt+Minus again to go back.</td></tr>
+<tr><td>Alt+Minus</td><td>The next page of language shortcuts: usually Alt+1 Gujarati, Alt+2 Bengali, Alt+3 Assamese,
+Alt+4 Odia, Alt+0 English. The editor says what is on the page; press Alt+Minus again to go back.</td></tr>
 <tr><td>Ctrl+Shift+W</td><td>Say the line, column and language.</td></tr>
 <tr><td>Ctrl+N, Ctrl+Shift+N, Ctrl+O, Ctrl+S, Ctrl+Shift+S</td><td>New, new window, open, save, save as.</td></tr>
 <tr><td>Ctrl+Shift+E</td><td>Export to Word (.docx).</td></tr>
 <tr><td>Ctrl+F, F3, Shift+F3, Ctrl+H, Ctrl+G</td><td>Find, find next, find previous, replace, go to line.</td></tr>
-<tr><td>Ctrl+Shift+U</td><td>Old font text to Unicode (the selection, or the whole text), with the font of the
+<tr><td>Ctrl+Shift+U</td><td>Convert old-font (ANSI) text to Unicode (the selection, or the whole text), with the font of the
 language in use: Nudi / Baraha for Kannada, Kruti Dev for Hindi, Marathi, Sanskrit and Konkani, Bamini for
 Tamil, Bijoy for Bengali and Assamese.</td></tr>
 <tr><td>Ctrl+Shift+C</td><td>Word count.</td></tr>
@@ -157,19 +157,19 @@ Tamil, Bijoy for Bengali and Assamese.</td></tr>
 <tr><td>F5, Ctrl+P, F1</td><td>Time and date, print, this manual.</td></tr>
 </table>
 <p>The window title and the status bar show the language; when it changes, the screen reader says
-it. <em>Language, Select language</em> lists every language, with its Alt+number key. Typing follows the same rule as the keyboards (section 1), and the text before the cursor is read
+it. <em>Language, Select language</em> lists every language, with its shortcut. Typing follows the same rule as the keyboards (section 1), and the text before the cursor is read
 from the document, so a vowel after a consonant is always a matra.</p>
 <dl>
-<dt>Choose the languages of the Alt+number keys</dt>
-<dd><em>Language, Choose the languages of the Alt+number keys</em> (also a button in Tools, Settings)
-lists the 20 keys (two sets of Alt+1 to Alt+0). Choose a key in the list, then its language below it,
-or "(no language)". A language may be on several keys. <em>Restore the usual keys</em> puts the usual
+<dt>Set up language shortcuts</dt>
+<dd><em>Language, Set up language shortcuts</em> (also a button in Tools, Settings)
+lists the 20 shortcuts (two pages of Alt+1 to Alt+0). Choose a shortcut in the list, then its language below it,
+or "(no language)". A language may be on several shortcuts. <em>Restore the default shortcuts</em> puts the usual
 languages back. OK saves them.</dd>
 <dt>Old font (ASCII / ANSI) text</dt>
 <dd>Text typed with old fonts looks like Latin letters elsewhere. Paste it and press Ctrl+Shift+U, or
-choose the font in <em>Tools, Old font text to Unicode</em>: Nudi or Baraha (Kannada), Kruti Dev or
+choose the font in <em>Tools, Convert old-font (ANSI) text to Unicode</em>: Nudi or Baraha (Kannada), Kruti Dev or
 DevLys 010 (Hindi, Marathi, Sanskrit), Bamini (Tamil), Bijoy or SutonnyMJ (Bengali). For a whole .txt
-file use <em>File, Open old-font file</em> (the original file is not changed; save the result under a
+file use <em>File, Open an old-font (ANSI) file</em> (the original file is not changed; save the result under a
 new name). Ctrl+Z undoes a conversion.</dd>
 <dt>Export to Word</dt>
 <dd>Writes a .docx with one paragraph per line, in the editor's font and size. Word, LibreOffice and
@@ -177,22 +177,22 @@ Google Docs open it.</dd>
 <dt>Encodings</dt>
 <dd>Files are read in UTF-8, UTF-16 or ANSI and saved in the encoding shown in the status bar
 (<em>File, Encoding</em>). ANSI cannot hold Indic letters; the editor warns before any are lost.</dd>
-<dt>Change a key for the editor only</dt>
-<dd><em>Language, Change my keys for this language</em> opens a small file in a new editor window
+<dt>Change the keyboard layout, for the editor only</dt>
+<dd><em>Language, Change the keyboard layout of this language</em> opens a small file in a new editor window
 (<code>%APPDATA%\Sulekhanee\Editor\keys_KN.txt</code> for Kannada), in the same format as Edit layout:
 for example <code>Shift+7 = &amp;</code>. Save it, and the editor uses it at once. Your keyboards
 in other programs do not change.</dd>
 <dt>Settings (Tools, Settings)</dt>
-<dd>Languages and keys: language at start, the switching key, whether English uses the editor's own US
-keys or the Windows keyboard, and the languages of the Alt+number keys. Files: the encoding of new files.
-Speech and window: saying the language name, where spoken messages go, always on top. They are kept in
+<dd>Languages and shortcuts: the language when the editor starts, the shortcut that switches English and your
+language, whether English uses the editor's own US layout or the layout that is on in Windows, and the language shortcuts. Files: the encoding of new files.
+Speech and window: saying the language name, what speaks the messages, always on top. They are kept in
 <code>%APPDATA%\Sulekhanee\Editor\editor.ini</code>, saved as soon as you change them, and belong to
 the editor alone.</dd>
 <dt>Spoken messages</dt>
 <dd>When NVDA or JAWS is running, the editor speaks through it directly (for NVDA, only when the file
 <code>nvdaControllerClient64.dll</code> from NVDA's developer kit is in the editor's folder). Otherwise
 it speaks through Windows, which NVDA, Narrator and recent JAWS read. If a message is not spoken, set
-<em>Spoken messages go to</em> to <em>Windows notifications only</em>.</dd>
+<em>Speak messages through</em> to <em>Windows only</em>.</dd>
 </dl>
 
 <h2 id="reader">7. Screen readers</h2>
@@ -228,21 +228,31 @@ then writes the standalone vowel. Type the consonant again, or use another edito
 
 <h2 id="kannada" lang="kn">9. ಕನ್ನಡದಲ್ಲಿ ಸಂಕ್ಷಿಪ್ತ ಮಾಹಿತಿ</h2>
 <ul lang="kn">
-<li>ಒಂದೇ ಕೀ: ವ್ಯಂಜನದ ನಂತರ ಮಾತ್ರೆ, ಒಂಟಿಯಾಗಿ ಸ್ವತಂತ್ರ ಸ್ವರ. ಉದಾ: k e = ಕೆ, e = ಎ.</li>
-<li>ಕರ್ಸರ್ ಯಾವುದೇ ವ್ಯಂಜನದ ನಂತರ ಇದ್ದರೆ ಸ್ವರ ಕೀ ಮಾತ್ರೆಯನ್ನೇ ಕೊಡುತ್ತದೆ.</li>
-<li>ಭಾಷೆ ಬದಲಿಸಲು Alt+Shift ಅಥವಾ Win+Space.</li>
-<li>ಸೆಟ್ಟಿಂಗ್‌ಗಳು: ಸ್ಟಾರ್ಟ್ ಮೆನುವಿನಲ್ಲಿ Sulekhanee Settings.</li>
-<li>ಪರದೆ ಓದುಗ ಯಾವುದಾದರೂ ಆಪ್‌ನಲ್ಲಿ ಅಕ್ಷರ ಹೇಳದಿದ್ದರೆ: Settings ನಲ್ಲಿ "Typed text is sent to apps as" ಬದಲಿಸಿ, ಆಪ್ ಮರುಪ್ರಾರಂಭಿಸಿ.</li>
-<li>Windows 11 ನೋಟ್‌ಪ್ಯಾಡ್‌ನಲ್ಲಿ NVDA ಸ್ಪೇಸ್ ಒತ್ತಿದಾಗ ಶಬ್ದವನ್ನು ಮತ್ತೆ ಹೇಳಿದರೆ: NVDA ಮೆನು, Preferences, Settings,
-Input Composition ನಲ್ಲಿ "Report changes to the composition string" ಗುರುತು ತೆಗೆದು NVDA+Ctrl+C ಒತ್ತಿ ಉಳಿಸಿ.</li>
-<li>ಎಲ್ಲಾ ಕೀಗಳ ಪಟ್ಟಿ: <a href="KEYBOARDS.html">KEYBOARDS.html</a>.</li>
-<li>ಸುಲೇಖನೀ ಎಡಿಟರ್: ಸ್ಟಾರ್ಟ್ ಮೆನುವಿನಲ್ಲಿ Sulekhanee Editor. ಇದರ ಕೀಗಳು ಮತ್ತು ಸೆಟ್ಟಿಂಗ್‌ಗಳು ಇದಕ್ಕೆ ಮಾತ್ರ; ವಿಂಡೋಸ್‌ನ
-ಕೀಬೋರ್ಡ್‌ಗಳಿಗೆ ಸಂಬಂಧವಿಲ್ಲ. F12 ಇಂಗ್ಲಿಷ್ ಮತ್ತು ನಿಮ್ಮ ಭಾಷೆ ನಡುವೆ ಬದಲಿಸುತ್ತದೆ; Ctrl+F12 ಎಲ್ಲಾ ಭಾಷೆಗಳ ಮೂಲಕ ಹೋಗುತ್ತದೆ.
-Alt+1 ರಿಂದ Alt+0 ನೇರವಾಗಿ ಭಾಷೆಯನ್ನು ಆರಿಸುತ್ತವೆ; Alt+Minus ಮುಂದಿನ ಭಾಷೆಗಳ ಗುಂಪಿಗೆ ಹೋಗುತ್ತದೆ;
-ಯಾವ ಕೀಲಿಗೆ ಯಾವ ಭಾಷೆ ಎಂಬುದನ್ನು Language ಮೆನ್ಯುವಿನಲ್ಲಿ ನೀವೇ ಆರಿಸಬಹುದು. Language, Select language ಉಪಮೆನ್ಯುವಿನಲ್ಲಿ
-ಎಲ್ಲಾ ಭಾಷೆಗಳಿವೆ. ಹಳೆಯ ಫಾಂಟ್ (ನುಡಿ / ಬರಹ, ಕೃತಿದೇವ್, ಬಾಮಿನಿ, ಬಿಜಯ್) ಪಠ್ಯವನ್ನು ಯುನಿಕೋಡ್‌ಗೆ: Ctrl+Shift+U. ವರ್ಡ್ (.docx) ಆಗಿ ಉಳಿಸಲು: Ctrl+Shift+E.</li>
-<li>ಯಾವುದೇ ಕೀಗೆ ಬೇಕಾದ ಅಕ್ಷರ ಹೊಂದಿಸಲು: Settings ನಲ್ಲಿ "Edit layout" ಒತ್ತಿ, ಕೀ ಆಯ್ಕೆ ಮಾಡಿ, ಅಕ್ಷರ ಟೈಪ್ ಮಾಡಿ
-"Save" ಒತ್ತಿ. ಸ್ವರವಾದರೆ "Vowel" ಗುರುತು ಹಾಕಿ ಮಾತ್ರೆಯನ್ನೂ ಕೊಡಿ.</li>
+<li>ಸ್ವರದ ಕೀ ಒತ್ತಿದಾಗ: ವ್ಯಂಜನದ ನಂತರವಾದರೆ ಕಾಗುಣಿತದ ಚಿಹ್ನೆ (ಮಾತ್ರೆ) ಬರುತ್ತದೆ, ಇಲ್ಲದಿದ್ದರೆ ಪೂರ್ಣ ಸ್ವರ ಬರುತ್ತದೆ.
+ಉದಾಹರಣೆ: k ನಂತರ e ಒತ್ತಿದರೆ ಕೆ; e ಮಾತ್ರ ಒತ್ತಿದರೆ ಎ.</li>
+<li>ಕರ್ಸರ್ ಈಗಾಗಲೇ ಇರುವ ವ್ಯಂಜನದ ಮುಂದೆ ಇದ್ದರೂ ಇದೇ ನಿಯಮ: ಸ್ವರದ ಕೀ ಆ ವ್ಯಂಜನಕ್ಕೆ ಕಾಗುಣಿತ ಸೇರಿಸುತ್ತದೆ.</li>
+<li>Windows ನಲ್ಲಿ ಕೀಬೋರ್ಡ್ ಲೇಔಟ್ (ಭಾಷೆ) ಬದಲಿಸಲು: Alt+Shift ಅಥವಾ Win+Space.</li>
+<li>ಸೆಟ್ಟಿಂಗ್ಸ್ ತೆರೆಯಲು: ಸ್ಟಾರ್ಟ್ ಮೆನ್ಯುವಿನಲ್ಲಿ Sulekhanee Settings.</li>
+<li>ಯಾವುದಾದರೂ ಆಪ್‌ನಲ್ಲಿ ಸ್ಕ್ರೀನ್ ರೀಡರ್ ಟೈಪ್ ಮಾಡಿದ ಅಕ್ಷರವನ್ನು ಹೇಳದಿದ್ದರೆ: Settings ನಲ್ಲಿ
+"Typed text is sent to apps as" ಆಯ್ಕೆಯನ್ನು ಬದಲಿಸಿ, ಆ ಆಪ್‌ನ್ನು ಮುಚ್ಚಿ ಮತ್ತೆ ತೆರೆಯಿರಿ.</li>
+<li>Windows 11 Notepad ನಲ್ಲಿ ಸ್ಪೇಸ್ ಒತ್ತಿದಾಗ NVDA ಪದವನ್ನು ಎರಡು ಸಲ ಹೇಳಿದರೆ: NVDA ಮೆನ್ಯು, Preferences, Settings,
+Input Composition ನಲ್ಲಿ "Report changes to the composition string" ಗುರುತು ತೆಗೆದು, NVDA+Ctrl+C ಒತ್ತಿ ಉಳಿಸಿ.</li>
+<li>ಪ್ರತಿ ಭಾಷೆಯಲ್ಲಿ ಯಾವ ಕೀ ಯಾವ ಅಕ್ಷರ ಕೊಡುತ್ತದೆ (ಎಲ್ಲಾ ಕೀಬೋರ್ಡ್ ಲೇಔಟ್‌ಗಳ ಪಟ್ಟಿ): <a href="KEYBOARDS.html">KEYBOARDS.html</a>.</li>
+<li>ಯಾವುದೇ ಕೀಗೆ ನಿಮಗೆ ಬೇಕಾದ ಅಕ್ಷರ ಕೊಡಲು (ಕೀಬೋರ್ಡ್ ಲೇಔಟ್ ಬದಲಿಸಲು): Settings ನಲ್ಲಿ "Edit layout" ಒತ್ತಿ, ಕೀ ಆರಿಸಿ,
+ಅಕ್ಷರ ಟೈಪ್ ಮಾಡಿ, "Save" ಒತ್ತಿ. ಸ್ವರವಾದರೆ "Vowel" ಗುರುತು ಹಾಕಿ, ಅದರ ಕಾಗುಣಿತದ ಚಿಹ್ನೆಯನ್ನೂ ("Matra") ಕೊಡಿ.</li>
+<li>ಸುಲೇಖನೀ ಎಡಿಟರ್ (ಸ್ಟಾರ್ಟ್ ಮೆನ್ಯುವಿನಲ್ಲಿ Sulekhanee Editor): ನೋಟ್‌ಪ್ಯಾಡ್‌ನಂತಹ ಎಡಿಟರ್. ಇದರ ಕೀಬೋರ್ಡ್ ಲೇಔಟ್ ಮತ್ತು
+ಸೆಟ್ಟಿಂಗ್ಸ್ ಈ ಎಡಿಟರ್‌ಗೆ ಮಾತ್ರ; Windows ನ ಕೀಬೋರ್ಡ್‌ಗಳನ್ನು ಇದು ಬದಲಿಸುವುದಿಲ್ಲ. ಇದರ ಶಾರ್ಟ್‌ಕಟ್‌ಗಳು:
+<ul>
+<li>F12: ಇಂಗ್ಲಿಷ್ ಮತ್ತು ನಿಮ್ಮ ಭಾಷೆಯ ನಡುವೆ ಬದಲಿಸುತ್ತದೆ. Ctrl+F12: ಮುಂದಿನ ಭಾಷೆ.</li>
+<li>Alt+1 ರಿಂದ Alt+0: ಭಾಷೆ ಬದಲಿಸುವ ಶಾರ್ಟ್‌ಕಟ್‌ಗಳು. ಸಾಮಾನ್ಯವಾಗಿ Alt+1 ಕನ್ನಡ, Alt+2 ಸಂಸ್ಕೃತ, Alt+3 ಹಿಂದಿ, Alt+0 ಇಂಗ್ಲಿಷ್.</li>
+<li>Alt+Minus (Alt ಮತ್ತು - ಕೀ): ಭಾಷಾ ಶಾರ್ಟ್‌ಕಟ್‌ಗಳ ಮುಂದಿನ ಪುಟ. ಅಲ್ಲಿ Alt+1 ಗುಜರಾತಿ, Alt+2 ಬಂಗಾಳಿ ಹೀಗೆ.
+ಮತ್ತೆ ಒತ್ತಿದರೆ ಮೊದಲ ಪುಟಕ್ಕೆ ಬರುತ್ತದೆ.</li>
+<li>ಯಾವ ಶಾರ್ಟ್‌ಕಟ್‌ಗೆ ಯಾವ ಭಾಷೆ ಎಂದು ನೀವೇ ಆರಿಸಲು: Language ಮೆನ್ಯು, Set up language shortcuts.</li>
+<li>ಎಲ್ಲಾ ಭಾಷೆಗಳ ಪಟ್ಟಿ: Language ಮೆನ್ಯು, Select language.</li>
+<li>ಭಾಷೆ ಬದಲಾದಾಗ ಸ್ಕ್ರೀನ್ ರೀಡರ್ ಆ ಭಾಷೆಯ ಹೆಸರನ್ನು ಹೇಳುತ್ತದೆ.</li>
+<li>ಹಳೆಯ ಫಾಂಟ್‌ನಲ್ಲಿ (ANSI: ನುಡಿ, ಬರಹ, ಕೃತಿದೇವ್, ಬಾಮಿನಿ, ಬಿಜಯ್) ಟೈಪ್ ಮಾಡಿದ್ದನ್ನು ಯುನಿಕೋಡ್‌ಗೆ ಬದಲಿಸಲು: Ctrl+Shift+U.</li>
+<li>Word (.docx) ಫೈಲ್ ಆಗಿ ಉಳಿಸಲು: Ctrl+Shift+E.</li>
+</ul></li>
 </ul>
 
 <p>Sulekhanee Native Keyboard is free software under the GNU General Public License version 3

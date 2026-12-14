@@ -15,7 +15,7 @@ BEGIN
         MENUITEM "&New\tCtrl+N", IDM_NEW
         MENUITEM "New &window\tCtrl+Shift+N", IDM_NEWWINDOW
         MENUITEM "&Open...\tCtrl+O", IDM_OPEN
-        POPUP "Open old-&font file"
+        POPUP "Open an old-&font (ANSI) file"
         BEGIN
             MENUITEM "&Nudi or Baraha (Kannada)...", IDM_OPENOLD_FIRST + 0
             MENUITEM "&Kruti Dev or DevLys 010 (Hindi, Marathi, Sanskrit)...", IDM_OPENOLD_FIRST + 1
@@ -83,22 +83,22 @@ BEGIN
         BEGIN
             MENUITEM "&English", IDM_LANG_ENGLISH
         END
-        MENUITEM "&Switch English / last language", IDM_LANG_TOGGLE
+        MENUITEM "&Switch between English and the last language", IDM_LANG_TOGGLE
         MENUITEM "&Next language\tCtrl+F12", IDM_LANG_NEXT
         MENUITEM "&Previous language\tCtrl+Shift+F12", IDM_LANG_PREV
         MENUITEM SEPARATOR
-        MENUITEM "Next se&t of Alt+number keys\tAlt+Minus", IDM_LANG_PAGE
-        MENUITEM "Choose the languages of the &Alt+number keys...", IDM_SLOTS
+        MENUITEM "Next page of language shor&tcuts\tAlt+Minus", IDM_LANG_PAGE
+        MENUITEM "Set up language shortcuts (&Alt+1 to Alt+0)...", IDM_SLOTS
         MENUITEM SEPARATOR
-        MENUITEM "&Change my keys for this language", IDM_KEYS_EDIT
-        MENUITEM "&Reload my keys", IDM_KEYS_RELOAD
-        MENUITEM "Show the &keys of every keyboard", IDM_KEYS_PAGE
+        MENUITEM "&Change the keyboard layout of this language", IDM_KEYS_EDIT
+        MENUITEM "&Reload the changed keyboard layout", IDM_KEYS_RELOAD
+        MENUITEM "Show all &keyboard layouts", IDM_KEYS_PAGE
     END
     POPUP "&Tools"
     BEGIN
-        POPUP "Old &font text to Unicode"
+        POPUP "Convert old-&font (ANSI) text to Unicode"
         BEGIN
-            MENUITEM "&Font of the current language\tCtrl+Shift+U", IDM_CONV_LEGACY
+            MENUITEM "&Old font of the current language\tCtrl+Shift+U", IDM_CONV_LEGACY
             MENUITEM SEPARATOR
             MENUITEM "&Nudi or Baraha (Kannada)", IDM_CONV_FIRST + 0
             MENUITEM "&Kruti Dev or DevLys 010 (Hindi, Marathi, Sanskrit)", IDM_CONV_FIRST + 1
@@ -129,43 +129,43 @@ BEGIN
     PUSHBUTTON      "Cancel", IDCANCEL, 143, 40, 50, 16
 END
 
-IDD_SETTINGS DIALOGEX 0, 0, 310, 252
+IDD_SETTINGS DIALOGEX 0, 0, 380, 252
 STYLE DS_MODALFRAME | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMENU | DS_SHELLFONT
 CAPTION "Sulekhanee Editor settings"
 FONT 9, "Segoe UI"
 BEGIN
-    GROUPBOX        "Languages and keys", IDC_S_GROUP_LANG, 7, 4, 296, 94
-    LTEXT           "Language at &start:", IDC_S_START_LABEL, 14, 18, 120, 10
-    COMBOBOX        IDC_S_START, 136, 16, 160, 120, CBS_DROPDOWNLIST | WS_TABSTOP | WS_VSCROLL
-    LTEXT           "S&witch English / language with:", IDC_S_TOGGLE_LABEL, 14, 36, 120, 10
-    COMBOBOX        IDC_S_TOGGLE, 136, 34, 160, 80, CBS_DROPDOWNLIST | WS_TABSTOP | WS_VSCROLL
-    LTEXT           "&English typing uses:", IDC_S_ENGLISH_LABEL, 14, 54, 120, 10
-    COMBOBOX        IDC_S_ENGLISH, 136, 52, 160, 80, CBS_DROPDOWNLIST | WS_TABSTOP | WS_VSCROLL
-    PUSHBUTTON      "Languages of the &Alt+number keys...", IDC_S_SLOTS, 14, 74, 160, 16, WS_TABSTOP
-    GROUPBOX        "Files", IDC_S_GROUP_FILES, 7, 102, 296, 30
-    LTEXT           "Encoding of new &files:", IDC_S_ENC_LABEL, 14, 116, 120, 10
-    COMBOBOX        IDC_S_ENC, 136, 114, 160, 80, CBS_DROPDOWNLIST | WS_TABSTOP | WS_VSCROLL
-    GROUPBOX        "Speech and window", IDC_S_GROUP_SPEECH, 7, 136, 296, 76
-    AUTOCHECKBOX    "Say the language &name when it changes", IDC_S_ANNOUNCE, 14, 150, 282, 10
-    LTEXT           "S&poken messages go to:", IDC_S_SPEECH_LABEL, 14, 168, 120, 10
-    COMBOBOX        IDC_S_SPEECH, 136, 166, 160, 80, CBS_DROPDOWNLIST | WS_TABSTOP | WS_VSCROLL
-    AUTOCHECKBOX    "Keep the editor window always on &top", IDC_S_ONTOP, 14, 186, 282, 10
-    LTEXT           "These settings belong to Sulekhanee Editor only. They do not change the Sulekhanee keyboards or any other program.", IDC_S_HINT, 7, 216, 180, 30
-    DEFPUSHBUTTON   "OK", IDOK, 199, 230, 50, 16
-    PUSHBUTTON      "Cancel", IDCANCEL, 253, 230, 50, 16
+    GROUPBOX        "Languages and shortcuts", IDC_S_GROUP_LANG, 7, 4, 366, 94
+    LTEXT           "Language when the editor &starts:", IDC_S_START_LABEL, 14, 18, 170, 10
+    COMBOBOX        IDC_S_START, 188, 16, 178, 120, CBS_DROPDOWNLIST | WS_TABSTOP | WS_VSCROLL
+    LTEXT           "S&witch English and language with:", IDC_S_TOGGLE_LABEL, 14, 36, 170, 10
+    COMBOBOX        IDC_S_TOGGLE, 188, 34, 178, 80, CBS_DROPDOWNLIST | WS_TABSTOP | WS_VSCROLL
+    LTEXT           "Keyboard layout for &English:", IDC_S_ENGLISH_LABEL, 14, 54, 170, 10
+    COMBOBOX        IDC_S_ENGLISH, 188, 52, 178, 80, CBS_DROPDOWNLIST | WS_TABSTOP | WS_VSCROLL
+    PUSHBUTTON      "Language shortcuts (&Alt+1 to Alt+0)...", IDC_S_SLOTS, 14, 74, 180, 16, WS_TABSTOP
+    GROUPBOX        "Files", IDC_S_GROUP_FILES, 7, 102, 366, 30
+    LTEXT           "Save new &files in this encoding:", IDC_S_ENC_LABEL, 14, 116, 170, 10
+    COMBOBOX        IDC_S_ENC, 188, 114, 178, 80, CBS_DROPDOWNLIST | WS_TABSTOP | WS_VSCROLL
+    GROUPBOX        "Speech and window", IDC_S_GROUP_SPEECH, 7, 136, 366, 76
+    AUTOCHECKBOX    "Say the language &name when it changes", IDC_S_ANNOUNCE, 14, 150, 352, 10
+    LTEXT           "S&peak messages through:", IDC_S_SPEECH_LABEL, 14, 168, 170, 10
+    COMBOBOX        IDC_S_SPEECH, 188, 166, 178, 80, CBS_DROPDOWNLIST | WS_TABSTOP | WS_VSCROLL
+    AUTOCHECKBOX    "Keep the editor window always on &top", IDC_S_ONTOP, 14, 186, 352, 10
+    LTEXT           "These settings are for Sulekhanee Editor only. They do not change the Sulekhanee keyboards in Windows or any other program.", IDC_S_HINT, 7, 216, 250, 30
+    DEFPUSHBUTTON   "OK", IDOK, 269, 230, 50, 16
+    PUSHBUTTON      "Cancel", IDCANCEL, 323, 230, 50, 16
 END
 
 IDD_SLOTS DIALOGEX 0, 0, 280, 236
 STYLE DS_MODALFRAME | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMENU | DS_SHELLFONT
-CAPTION "Languages of the Alt+number keys"
+CAPTION "Language shortcuts (Alt+1 to Alt+0)"
 FONT 9, "Segoe UI"
 BEGIN
-    LTEXT           "Alt+1 to Alt+0 choose a language. Alt+Minus moves to the next set of ten. Choose a key, then its language.", IDC_SL_HINT, 7, 6, 266, 20
-    LTEXT           "&Keys:", IDC_SL_LIST_LABEL, 7, 30, 120, 10
+    LTEXT           "Press Alt with a number (1 to 0) to switch to a language. Alt+Minus goes to the next page of 10 shortcuts. Pick a shortcut in the list, then choose its language.", IDC_SL_HINT, 7, 6, 266, 20
+    LTEXT           "&Shortcuts:", IDC_SL_LIST_LABEL, 7, 30, 120, 10
     LISTBOX         IDC_SL_LIST, 7, 41, 266, 120, LBS_NOTIFY | LBS_NOINTEGRALHEIGHT | WS_VSCROLL | WS_TABSTOP | WS_BORDER
-    LTEXT           "&Language of the selected key:", IDC_SL_LANG_LABEL, 7, 168, 120, 10
+    LTEXT           "&Language for this shortcut:", IDC_SL_LANG_LABEL, 7, 168, 120, 10
     COMBOBOX        IDC_SL_LANG, 130, 166, 143, 160, CBS_DROPDOWNLIST | WS_TABSTOP | WS_VSCROLL
-    PUSHBUTTON      "&Restore the usual keys", IDC_SL_DEFAULTS, 7, 190, 110, 16, WS_TABSTOP
+    PUSHBUTTON      "&Restore the default shortcuts", IDC_SL_DEFAULTS, 7, 190, 130, 16, WS_TABSTOP
     DEFPUSHBUTTON   "OK", IDOK, 169, 214, 50, 16
     PUSHBUTTON      "Cancel", IDCANCEL, 223, 214, 50, 16
 END
