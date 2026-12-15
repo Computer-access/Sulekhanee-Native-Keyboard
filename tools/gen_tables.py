@@ -282,11 +282,10 @@ def emit_nsh() -> str:
     # ---- silent install (/S, as the Microsoft Store installs): the pages above do not run
     out += ["; silent install: the keyboards named in /LANGS=kn,sa,... are installed (all keyboards when it is",
             "; not given); installed keyboards are always kept, never removed. /LIST=kn,... also adds keyboards",
-            "; to the Alt+Shift list (none when not given). $SILENT_LANGS and $SILENT_LIST are \",kn,sa,\" or \"\".",
+            "; to the Alt+Shift list (none when not given); the others are only repaired (D36). $SILENT_LANGS and $SILENT_LIST are \",kn,sa,\" or \"\".",
             "!macro SilentSelection",
             "  StrCpy $SELCOUNT 0", '  StrCpy $REMOVING ""',
-            '  StrCpy $LISTCHANGES "$PLUGINSDIR\\listchanges.txt"', "  FileOpen $9 $LISTCHANGES w",
-            "  StrCpy $8 0"]
+            '  StrCpy $LISTCHANGES "$PLUGINSDIR\\listchanges.txt"', "  FileOpen $9 $LISTCHANGES w"]
     for l in LANGUAGES:
         code = l["tag"].split("-")[0].lower()
         out += [f'  ${{StrStr}} $0 $SILENT_LANGS ",{code},"',
@@ -299,13 +298,12 @@ def emit_nsh() -> str:
                 f'    ${{StrStr}} $0 $SILENT_LIST ",{code},"',
                 '    ${If} $0 != ""',
                 f'      FileWrite $9 "add,{l["tag"]},{tip(l)},{l["klid"]}$\\r$\\n"',
-                "      IntOp $8 $8 + 1",
+                "    ${Else}",
+                "      ; D36: not added, but its stray keyboards (bare layout, US) are removed",
+                f'      FileWrite $9 "repair,{l["tag"]},{tip(l)},{l["klid"]}$\\r$\\n"',
                 "    ${EndIf}",
                 "  ${EndIf}"]
     out += ["  FileClose $9",
-            "  ${If} $8 == 0",
-            '    StrCpy $LISTCHANGES ""   ; nothing to add: the Alt+Shift list stays as it is',
-            "  ${EndIf}",
             "!macroend", "", "!macro UninstallAllLanguages"]
     for l in LANGUAGES:
         out.append(f'  !insertmacro UninstallLanguage "{l["id"]}" "{l["tag"]}" "{tip(l)}" "{l["klid"]}" "{l["layout_id"]}" "{l["kbd_dll"]}" "Sulekhanee {l["english"]}"')

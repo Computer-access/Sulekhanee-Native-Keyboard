@@ -1,9 +1,16 @@
 # Changelog
 
-All notable changes to Sulekhanee Native Keyboard. Decisions D1-D35 are in
+All notable changes to Sulekhanee Native Keyboard. Decisions D1-D36 are in
 [docs/DECISIONS.md](docs/DECISIONS.md).
 
 ## 3.7.0 - unreleased
+### Fixed
+- **Alt+Shift sometimes chose a keyboard that types only vowel signs (matras) or English
+  letters** (D36). A Sulekhanee language could also hold the bare Sulekhanee layout (named in
+  English letters, "Sulekhanee Kannada") or "US"; Alt+Shift returns to the keyboard used last
+  in a language, so it picked one of them now and then, in any app. The installer and
+  Sulekhanee Settings now remove them, also from TSF's own list, and keep Sulekhanee as the
+  language's keyboard. Sign out and sign in afterwards.
 ### Added
 - **Sulekhanee Editor** (Start menu, Sulekhanee Native Keyboard): a text editor for every
   Sulekhanee language, for screen reader users and sighted users (D34).
