@@ -461,6 +461,72 @@ void NoAltGrCtrl() {
     ExpectBool("no letters on AltGr / Ctrl (D28)", found == 0, true);
 }
 
+// D36: the vowel rule for the text the keyboard reads before the caret (the document, or
+// its own memory after a caret move). The E key gives the independent vowel everywhere
+// except right after a consonant (or consonant + nukta), where it gives the matra.
+void VowelContexts() {
+    struct Ctx { const char* name; const char16_t* before; bool matra; };
+    const Ctx kn[] = {
+        {"start of text", u"", false},
+        {"after space", u"ಕ ", false},
+        {"after new line", u"ಕ\n", false},
+        {"after CR LF", u"ಕ\r\n", false},
+        {"after tab", u"ಕ\t", false},
+        {"after comma", u"ಕ,", false},
+        {"after full stop", u"ಕ.", false},
+        {"after question mark", u"ಕ?", false},
+        {"after quote", u"ಕ”", false},
+        {"after bracket", u"(", false},
+        {"after digit", u"೧", false},
+        {"after Latin letter", u"k", false},
+        {"after independent vowel", u"ಎ", false},
+        {"after matra", u"ಕೆ", false},
+        {"after long matra", u"ಕಾ", false},
+        {"after anusvara", u"ಕಂ", false},
+        {"after visarga", u"ಕಃ", false},
+        {"after virama", u"ಕ್", false},
+        {"after virama + ZWNJ", u"ಕ್‌", false},
+        {"after avagraha", u"ಽ", false},
+        {"after consonant", u"ಕ", true},
+        {"after consonant in a word", u"ಅಕ", true},
+        {"after conjunct", u"ಕ್ಷ", true},
+        {"after consonant + nukta", u"ಜ಼", true},
+    };
+    for (const Ctx& c : kn) {
+        Engine eng(t_kn::kLayout);
+        KeyInput k;
+        k.sc = E;
+        KeyResult r = eng.OnKey(k, c.before);
+        std::string name = std::string("kn E ") + c.name;
+        ExpectBool((name + ": handled").c_str(), r.handled, true);
+        Expect(name.c_str(), r.text, c.matra ? u"ೆ" : u"ಎ");
+        ExpectBool((name + ": EndsWithConsonant").c_str(), eng.EndsWithConsonant(c.before), c.matra);
+    }
+    const Ctx sa[] = {
+        {"start of text", u"", false},
+        {"after space", u"क ", false},
+        {"after new line", u"क\n", false},
+        {"after danda", u"क।", false},
+        {"after independent vowel", u"ए", false},
+        {"after matra", u"कि", false},
+        {"after virama", u"क्", false},
+        {"after anusvara", u"कं", false},
+        {"after consonant", u"क", true},
+        {"after consonant + nukta", u"ज़", true},
+    };
+    for (const Ctx& c : sa) {
+        Engine eng(t_sa::kLayout);
+        KeyInput k;
+        k.sc = E;
+        KeyResult r = eng.OnKey(k, c.before);
+        Expect((std::string("sa E ") + c.name).c_str(), r.text, c.matra ? u"े" : u"ए");
+    }
+    // after the caret moves (click, arrow, focus change) the keyboard forgets what it typed
+    // and reads the document again: a vowel after a space or at a line start is independent
+    { Doc d(t_kn::kLayout); d.Key(K); d.Key(E); d.Other(); d.Key(E); Expect("kn KE click E", d.text, u"ಕೆಎ"); }
+    { Doc d(t_kn::kLayout); d.Key(K); d.Key(F); d.Other(); d.Key(E); Expect("kn K virama click E", d.text, u"ಕ್ಎ"); }
+}
+
 int main() {
     NoAltGrCtrl();
     MyKeys();
@@ -468,6 +534,7 @@ int main() {
     Kannada();
     Sanskrit();
     Charts();
+    VowelContexts();
     std::printf("%d passed, %d failed\n", g_pass, g_fail);
     return g_fail ? 1 : 0;
 }
