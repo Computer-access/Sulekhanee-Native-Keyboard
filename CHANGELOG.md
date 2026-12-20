@@ -1,14 +1,20 @@
 # Changelog
 
-All notable changes to Sulekhanee Native Keyboard. Decisions D1-D36 are in
+All notable changes to Sulekhanee Native Keyboard. Decisions D1-D37 are in
 [docs/DECISIONS.md](docs/DECISIONS.md).
 
 ## 3.7.1 - unreleased
 ### Fixed
+- **Alt+Shift sometimes chose a keyboard that types only vowel signs (matras) or English
+  letters** (D36). A Sulekhanee language could also hold the bare Sulekhanee layout (named in
+  English letters, "Sulekhanee Kannada") or "US"; Alt+Shift returns to the keyboard used last
+  in a language, so it picked one of them now and then, in any app. The installer and
+  Sulekhanee Settings now remove them, also from TSF's own list, and keep Sulekhanee as the
+  language's keyboard. Sign out and sign in afterwards.
 - In Chrome, Edge and apps built on them (the Claude app, WhatsApp, Telegram and others) a
   vowel typed right after Space, Enter or Tab could come out as a matra (ಕ ೇ instead of
   ಕ ಏ), depending on typing speed. These apps update their text a moment later; the
-  keyboard now remembers that a word ended instead of asking the app (D36).
+  keyboard now remembers that a word ended instead of asking the app (D37).
 ### Note
 - If "Let me use a different keyboard for each app window" is ticked in Sulekhanee
   Settings (a Windows setting), Alt+Shift changes the language of the window you are in

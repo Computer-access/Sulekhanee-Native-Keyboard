@@ -33,6 +33,8 @@ build\engine_test.exe || exit /b 1
 echo == Editor tests
 "%GXX64%" -std=c++17 -Wall -Wextra -O1 -Isrc\editor -Igenerated tests\editor_test.cpp src\editor\legacy.cpp src\editor\legacy_more.cpp src\editor\docx.cpp src\editor\textfile.cpp -o build\editor_test.exe || exit /b 1
 build\editor_test.exe || exit /b 1
+rem D36: language-list repair (made-up list) and the TSF reader; changes nothing
+powershell -NoProfile -ExecutionPolicy Bypass -File tests\langlist_test.ps1 || exit /b 1
 if /i "%~1"=="test" exit /b 0
 
 rem languages to build: arguments, or all

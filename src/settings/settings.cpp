@@ -32,9 +32,15 @@ struct State {
     int langHotkey = 0;       // index into kHotkeyValues
     int layoutHotkey = 1;
     DWORD mode = 0;
+    bool stray = false;       // D36: a Sulekhanee language also has the bare layout or US
 };
 
 State g_loaded;
+
+// D36: shown when a Sulekhanee language also has the bare layout or US
+const wchar_t kStrayText[] =
+    L"A language in your list has an extra keyboard that types only vowel signs or English letters, "
+    L"so Alt+Shift sometimes chooses it. Press OK or Apply to remove it.";
 
 // Reading and saving run PowerShell, which takes seconds; both run on a worker thread so the
 // window keeps responding (screen readers, Alt+Tab) while Windows works.
@@ -142,6 +148,25 @@ int HotkeyIndex(const std::wstring& v, int fallback) {
     return fallback;
 }
 
+// D36: "repair,tag,tip,klid;..." for every installed keyboard, for langlist.ps1
+std::wstring RepairList(const State& s) {
+    std::wstring out;
+    for (int i = 0; i < kLangCount; ++i) {
+        if (!s.installed[i]) continue;
+        if (!out.empty()) out += L';';
+        out += std::wstring(L"repair,") + kLangs[i].tag + L"," + kLangs[i].tip + L"," + kLangs[i].klid;
+    }
+    return out;
+}
+
+// langlist.ps1 next to this program, as a PowerShell command, or empty when it is missing
+std::wstring LangListCall(const wchar_t* action, const State& s) {
+    std::wstring changes = RepairList(s);
+    std::wstring ps1 = ProgramDir() + L"\\langlist.ps1";
+    if (changes.empty() || GetFileAttributesW(ps1.c_str()) == INVALID_FILE_ATTRIBUTES) return L"";
+    return L"& '" + PsQuote(ps1) + L"' -Action " + action + L" -Changes '" + PsQuote(changes) + L"'\n";
+}
+
 State LoadState() {
     State s;
     for (int i = 0; i < kLangCount; ++i) {
@@ -159,7 +184,8 @@ State LoadState() {
     std::string out;
     RunPowerShell(
         L"$l = Get-WinUserLanguageList; for ($i = 0; $i -lt $l.Count; $i++) { foreach ($t in $l[$i].InputMethodTips) "
-        L"{ 'TIP=' + $t } }; 'LEGACY=' + (Get-WinLanguageBarOption).IsLegacySwitchMode",
+        L"{ 'TIP=' + $t } }; 'LEGACY=' + (Get-WinLanguageBarOption).IsLegacySwitchMode\n" +
+            LangListCall(L"check", s),   // D36: STRAY= lines
         &out);
     size_t pos = 0;
     while (pos < out.size()) {
@@ -172,6 +198,8 @@ State LoadState() {
             std::wstring tip(line.begin() + 4, line.end());
             for (int i = 0; i < kLangCount; ++i)
                 if (EqualsNoCase(tip, kLangs[i].tip)) s.inList[i] = true;
+        } else if (line.rfind("STRAY=", 0) == 0) {
+            s.stray = true;
         } else if (line.rfind("LEGACY=", 0) == 0) {
             s.perApp = line.substr(7) == "True";
         }
@@ -321,7 +349,11 @@ std::wstring Apply(const State& s, std::wstring* script) {
         else
             ps += L"Set-WinDefaultInputMethodOverride -InputTip '" + s.defaultTip + L"'\n";
     }
-    if (listChanged || s.perApp != g_loaded.perApp || !EqualsNoCase(s.defaultTip, g_loaded.defaultTip)) *script = ps;
+    // D36: remove the bare Sulekhanee layout and US from Sulekhanee languages (Alt+Shift
+    // picked them when they were used last), after a list change or when some were found
+    const bool repair = listChanged || g_loaded.stray;
+    if (repair) ps += LangListCall(L"repair", s);
+    if (repair || s.perApp != g_loaded.perApp || !EqualsNoCase(s.defaultTip, g_loaded.defaultTip)) *script = ps;
     return L"";
 }
 
@@ -386,6 +418,7 @@ void OpenHelp(HWND dlg) {
 
 void Saved(HWND dlg) {
     g_loaded = g_pending;
+    g_loaded.stray = false;  // D36: the repair ran with the save
     SetDlgItemTextW(dlg, IDC_STATUS, L"Saved. Apps that are already open use the new output mode after a restart.");
     if (g_closeAfterSave)
         EndDialog(dlg, IDOK);
@@ -440,7 +473,7 @@ INT_PTR CALLBACK DlgProc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp) {
         } else {
             g_loaded = LoadState();
             FillDialog(dlg, g_loaded);
-            SetDlgItemTextW(dlg, IDC_STATUS, L"");
+            SetDlgItemTextW(dlg, IDC_STATUS, g_loaded.stray ? kStrayText : L"");
         }
         return TRUE;
     }
@@ -451,7 +484,8 @@ INT_PTR CALLBACK DlgProc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp) {
         g_loading = false;
         FillDialog(dlg, g_loaded);
         SetBusy(dlg, false);
-        SetDlgItemTextW(dlg, IDC_STATUS, L"");
+        SetDlgItemTextW(dlg, IDC_STATUS, g_loaded.stray ? kStrayText : L"");
+        if (g_loaded.stray) Notice(dlg, kStrayText, MB_ICONINFORMATION);  // screen readers say it
         return TRUE;
     }
     case WM_APP_SAVED: {

@@ -211,7 +211,7 @@ Now: nothing writes a Sulekhanee KLID into Substitutes (HKCU or the sign-in scre
 HKU\.DEFAULT); installer, langlist.ps1 and Settings set such an entry back to 00000409.
 Takes effect at the next sign-in.
 
-## D36. Space, Enter and Tab leave a known word boundary (2026-12-14)
+## D37. Space, Enter and Tab leave a known word boundary (2026-12-14)
 Developer's report: after Alt+Shift, in some apps a vowel at the start of a word still
 comes out as the matra. Cause found: Space, Enter and Tab are typed by the app itself; the
 text service then forgot what was before the caret and, in Chromium apps (Chrome, Edge,
@@ -224,6 +224,38 @@ Documents that are read directly (WPF, Word, Windows 11 Notepad) are not changed
 Also found: "Let me use a different keyboard for each app window" (Windows setting, also in
 Sulekhanee Settings) makes Alt+Shift change the language of the current window only; every
 other window keeps its own language, and new windows start with the default one.
+
+## D36. Stray keyboards in a Sulekhanee language are removed (developer 2026-12-15)
+Developer's report (in Kannada): Alt+Shift does not choose the keyboard reliably, and even
+when it does, matras come where a standalone vowel should, in any app (Notepad, edit boxes).
+After Alt+Shift NVDA says sometimes "ಕನ್ನಡ ಸುಲೇಖನೀ" in Kannada letters, sometimes the name in
+English letters, sometimes with "US"; it works sometimes and not other times.
+- Not the vowel rule: the engine gives the standalone vowel at the start, after space, new
+  line, punctuation, digits, vowels, matras, anusvara and virama, and the matra only after a
+  consonant (or consonant + nukta); now tested for every such case (`VowelContexts` in
+  `tests/engine_test.cpp`). Not PR #3 / #4 either (they changed only the editor).
+- The three names are three keyboards of the same language: the text service (named in the
+  script, the only one with the vowel rule), the bare layout `kbdsul<id>.dll` (Layout Text
+  "Sulekhanee Kannada", vowel keys = matras, D16) and the US placeholder (`044B:00000409`,
+  English letters). Alt+Shift switches languages and returns to the keyboard used last in
+  the language, so a stray keyboard that had been chosen once (Win+Space, Ctrl+Shift, or
+  left by 2.5's Substitutes, D22) came back now and then. D22 fixed only Substitutes.
+- `langlist.ps1` (installer and Settings): for each Sulekhanee language it removes from the
+  language list the bare layout (`LLLL:<klid>`) and, when the text service is there, the US
+  placeholder (`LLLL:00000409`); a language left with only the bare layout leaves the list.
+  Other keyboards (Windows' InScript...) stay (D25). TSF can keep such a layout enabled
+  without the list showing it: layouts that TSF has enabled for the language
+  (ITfInputProcessorProfileMgr::EnumProfiles, `tsfdefault.cs`) with the Sulekhanee layout's
+  HKL (F<layout id>LLLL) or 0409LLLL are uninstalled with InstallLayoutOrTip(ILOT_UNINSTALL).
+  The text service still types on the Sulekhanee layout: TSF loads it as the substitute.
+  A Preload entry that loads the layout itself makes the list be written again.
+- The installer repairs every keyboard it installs, also in a silent install without /LIST
+  (`repair,...` lines). Sulekhanee Settings checks when it opens (`-Action check`, read
+  only), says so in a message box, and repairs on OK / Apply.
+- `tests/langlist_test.ps1` (run by build.cmd): the repair on made-up lists, and the TSF
+  reader on the build computer (read only).
+- Still a limit (D18): where an app has no TSF (old console windows, apps that switch it
+  off) the layout alone types, so vowels are matras there.
 
 ## D35. Sulekhanee Editor: Alt+number languages, spoken switches, more old fonts (developer 2026-12-13)
 The developer asked (in Kannada): Alt+1 to Alt+0 choose languages and Alt+- moves to the
