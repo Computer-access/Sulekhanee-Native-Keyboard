@@ -32,6 +32,7 @@ const Pair kVattakshara[] = {
     {u"å", u"ಯ"}, {u"æ", u"ರ"}, {u"è", u"ಲ"}, {u"é", u"ವ"},
     {u"ê", u"ಶ"}, {u"ë", u"ಷ"}, {u"ì", u"ಸ"}, {u"í", u"ಹ"},
     {u"î", u"ಳ"}, {u"ç", u"ರ"},
+    {u"Ð", u"ಙ"},  // D38: between Ï (ಘ) and Ñ (ಚ), as the font orders them
 };
 
 constexpr char16_t kArkavattu = 0x00F0;  // ð: ra written above the next consonant
@@ -47,6 +48,29 @@ bool IsDependent(char16_t c) {
 }
 
 bool IsIgnored(char16_t c) { return c == 0x00F6 || c == 0x00F7; }  // ö ÷: spacing only
+
+bool IsConsonant(char16_t c) { return (c >= 0x0C95 && c <= 0x0CB9) || c == 0x0CDE; }
+
+// D38: a vowel sign or halant glyph written after a consonant whose full form has no
+// stem of its own in the table (ಙ ಞ ಜ ಬ ಲ ಮ ಯ ಝ ಱ ೞ, or a letter typed out of order):
+// the sign alone. À (the stem's "a" part) after a consonant or a sign adds nothing.
+bool LooseSign(char16_t c, std::u16string* op) {
+    if (op->empty()) return false;
+    const char16_t last = op->back();
+    if (c == 0x00C0) return IsConsonant(last) || IsDependent(last);  // À: dropped
+    if (!IsConsonant(last)) return false;
+    char16_t sign = 0;
+    switch (c) {
+    case 0x00EF: sign = 0x0CCD; break;  // ï halant
+    case 0x00C1: sign = 0x0CBE; break;  // Á aa
+    case 0x00C2: sign = 0x0CBF; break;  // Â i
+    case 0x00C9: sign = 0x0CC6; break;  // É e
+    case 0x00CB: sign = 0x0CCC; break;  // Ë au
+    default: return false;
+    }
+    op->push_back(sign);
+    return true;
+}
 
 // A vowel sign whose glyph is drawn in parts: the part, the sign it gives alone, and the
 // sign it makes together with the sign before it.
@@ -67,6 +91,12 @@ bool BrokenCase(char16_t c, std::u16string* op) {
         if (last == 0x0CC6) joined = 0x0CCA;
         break;
     case 0x00C8: alone = 0x0CC3; break;  // È
+    case 0x00F8: alone = 0x0CC3; break;  // ø: the same sign under a vattakshara (D38)
+    case 0x00C5: alone = 0x0CC1; break;  // Å: u of ಪ ಫ ವ, also after a vattakshara (ಪ್ಪು, D38)
+    case 0x00C7:                         // Ç: uu of ಪ ಫ ವ (ವೊ = ªÉÇ)
+        alone = 0x0CC2;
+        if (last == 0x0CC6) joined = 0x0CCA;
+        break;
     case 0x00CA:                         // Ê
         alone = 0x0CC8;
         if (last == 0x0CC6) joined = 0x0CC8;
@@ -118,7 +148,7 @@ private:
             Arkavattu(op);
         } else if (auto v = vatt_.find(c); v != vatt_.end()) {
             Vattakshara(op, v->second);
-        } else if (!BrokenCase(c, op)) {
+        } else if (!BrokenCase(c, op) && !LooseSign(c, op)) {
             op->push_back(c);
         }
         return 0;
@@ -137,39 +167,49 @@ private:
         }
     }
 
-    // ವರ್ಷ is stored as ವ ಷ + ra above: ra + halant goes before the last consonant.
+    // ವರ್ಷ is stored as ವ ಷ + ra above: ra + halant goes before the consonant, and before
+    // the whole conjunct when the consonant has vattaksharas (ಕಾರ್ಯ, ಸಾಮರ್ಥ್ಯ: ರ್ಥ್ಯ, D38).
     static void Arkavattu(std::u16string* op) {
-        const size_t n = op->size();
-        if (n >= 2 && IsDependent((*op)[n - 1])) {
-            const char16_t sign = (*op)[n - 1], consonant = (*op)[n - 2];
-            (*op)[n - 2] = 0x0CB0;
-            (*op)[n - 1] = kHalant;
-            op->push_back(consonant);
-            op->push_back(sign);
-        } else if (n >= 1) {
-            const char16_t consonant = (*op)[n - 1];
-            (*op)[n - 1] = 0x0CB0;
-            op->push_back(kHalant);
-            op->push_back(consonant);
-        } else {
-            op->push_back(0x0CB0);
-            op->push_back(kHalant);
+        size_t n = op->size();
+        if (n >= 1 && IsDependent((*op)[n - 1])) --n;  // the vowel sign (or halant) stays last
+        if (n == 0 || !IsConsonant((*op)[n - 1])) {
+            op->insert(n, u"\u0CB0\u0CCD");
+            return;
         }
+        size_t start = n - 1;
+        while (start >= 2 && (*op)[start - 1] == kHalant && IsConsonant((*op)[start - 2])) start -= 2;
+        op->insert(start, u"\u0CB0\u0CCD");
     }
 
     std::unordered_map<std::u16string, std::u16string> map_;
     std::unordered_map<char16_t, char16_t> vatt_;
 };
 
-bool IsSeparator(char16_t c) { return c == u' ' || c == u'\t' || c == u'\r' || c == u'\n'; }
+bool IsSeparator(char16_t c) {
+    return c == u' ' || c == u'\t' || c == u'\r' || c == u'\n' || c == 0x00A0;  // A0: no-break space
+}
+
+// D38: what the same legacy text looks like after other programs touched it.
+void Normalize(std::u16string* text) {
+    std::u16string out;
+    out.reserve(text->size());
+    for (char16_t c : *text) {
+        if (c >= 0xF020 && c <= 0xF0FF) c = static_cast<char16_t>(c - 0xF000);  // symbol font
+        if (c == 0x03BC) c = 0x00B5;  // Greek mu: µ after Unicode compatibility folding
+        const char16_t last = out.empty() ? 0 : out.back();
+        if ((c == 0x00C0 || c == 0x00C9) && c == last) continue;  // ÀÀ, ÉÉ typed twice
+        if (c == 0x00C0 && last == 0x00C9) continue;              // É À: À adds nothing
+        out.push_back(c);
+    }
+    text->swap(out);
+}
 
 }  // namespace
 
 std::u16string KannadaLegacyToUnicode(std::u16string_view input) {
     static const Converter conv;
     std::u16string text(input);
-    for (char16_t& c : text)
-        if (c >= 0xF020 && c <= 0xF0FF) c = static_cast<char16_t>(c - 0xF000);
+    Normalize(&text);
     std::u16string out;
     out.reserve(text.size() + text.size() / 4);
     size_t i = 0;

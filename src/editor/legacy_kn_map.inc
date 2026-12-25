@@ -227,3 +227,7 @@
     {u"\u00BD", u"\u0CB3\u0CBF"},  // ½ = ಳಿ
     {u"\u00BC\u00C9", u"\u0CB3\u0CC6"},  // ¼É = ಳೆ
     {u"\u00BC\u00CB", u"\u0CB3\u0CCC"},  // ¼Ë = ಳೌ
+// D38: ಱ and ೞ (the stem with õ, or the letter alone before a sign)
+{u"\u00BE\u00F5", u"\u0CB1"}, {u"\u00BE", u"\u0CB1"},
+{u"\u00BF\u00F5", u"\u0CDE"}, {u"\u00BF", u"\u0CDE"},
+{u"I\u00C6", u"\u0CE0"},  // IÆ = ೠ (ಋ is IÄ)
