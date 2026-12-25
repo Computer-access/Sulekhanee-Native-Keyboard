@@ -1,9 +1,18 @@
 # Changelog
 
-All notable changes to Sulekhanee Native Keyboard. Decisions D1-D37 are in
+All notable changes to Sulekhanee Native Keyboard. Decisions D1-D38 are in
 [docs/DECISIONS.md](docs/DECISIONS.md).
 
-## 3.7.1 - unreleased
+## 3.8.5 - unreleased
+### Fixed
+- **Sulekhanee Editor: Nudi / Baraha (ASCII) Kannada to Unicode** (D38). Letters that stayed
+  as Latin letters now convert: halant and vowel signs on ಙ ಞ ಜ ಬ ಲ ಮ ಯ ಝ (ಜ್, ಮ್, ಙಾ,
+  ಞೆ...), ಱ, ೞ, ೠ, the ಙ vattakshara, ೃ under a vattakshara (ಸ್ಕೃ), ು / ೂ of ಪ ಫ ವ after a
+  vattakshara (ಪ್ಪು), and a À typed twice. Arkavattu goes before the whole conjunct
+  (ಸಾಮರ್ಥ್ಯ, not ಸಾಮಥ್ರ್ಯ). Text copied through other programs (Greek mu, no-break
+  spaces) converts too. Every consonant with every sign, vattakshara and arkavattu is tested.
+
+## 3.7.1 - 2026-12-23
 ### Fixed
 - **Alt+Shift sometimes chose a keyboard that types only vowel signs (matras) or English
   letters** (D36). A Sulekhanee language could also hold the bare Sulekhanee layout (named in
