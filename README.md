@@ -53,7 +53,7 @@ It still needed separate keys for the vowel signs and the standalone vowels, so 
 type with it remained somewhat difficult.
 
 ### Other typing programs
-There were also programs for typing Indian languages, such as Baraha, Bhasha, Nudi and
+There were also programs for typing Indian languages, such as Baraha, BhashaIME, Nudi and
 Keyman. In my experience, word processors such as Microsoft Office sometimes stopped
 responding while these programs were running. For screen reader users they also got in the way
 of working with keyboard shortcuts: moving from one app to another, and opening and closing
