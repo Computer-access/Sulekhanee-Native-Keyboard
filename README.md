@@ -34,6 +34,47 @@ composition windows, no pop-up word lists: you simply type and the right letter 
   fonts to Unicode (Nudi / Baraha, Kruti Dev, Bamini, Bijoy) and export to Word (.docx).
   To try it from the source: `run_from_source.cmd`.
 
+## Background: why Sulekhanee was made
+
+### The difficulty
+As you all know, the computer keyboard was designed around the English alphabet. This made it
+very hard to type Indian languages such as Kannada, Hindi and Sanskrit: there were not enough
+keys for both the vowel signs (matras) that join a consonant and the vowels that stand alone.
+Indian languages could be typed with the InScript layout, but people who had learned to type
+in English found it rather difficult to learn. Only a few typists learned it, because they
+had to.
+
+### The first Sulekhanee layout
+So a new keyboard layout named Sulekhanee was made with Microsoft Keyboard Layout Creator
+(MSKLC), Microsoft's own program for making Windows keyboard layouts. That earlier project is
+still on GitHub:
+[Kannada Phonetic Keyboard Sulekhanee](https://github.com/Computer-access/SulekhaneeNativeKeyboareLayout).
+It still needed separate keys for the vowel signs and the standalone vowels, so learning to
+type with it remained somewhat difficult.
+
+### Other typing programs
+There were also programs for typing Indian languages, such as Baraha, Bhasha, Nudi and
+Keyman. In my experience, word processors such as Microsoft Office sometimes stopped
+responding while these programs were running. For screen reader users they also got in the way
+of working with keyboard shortcuts: moving from one app to another, and opening and closing
+apps.
+
+### The present Sulekhanee
+What we needed was a keyboard that works smoothly in every app without getting in the way,
+just as an MSKLC keyboard does, and that types both forms of a vowel with one key: the vowel
+sign where it is needed, and the standalone vowel elsewhere. Sulekhanee Native Keyboard,
+written in C++, was made for exactly this. It draws on various sources, and its layout follows
+the method of K. P. Rao's keyboard layout.
+
+It comes with Sulekhanee Editor, where you can switch between all the languages and type in
+the ones you need. The editor also converts text typed in old ANSI fonts to Unicode, exports
+your writing to a Word document, and has many other features.
+
+Please [download and install](#install) Sulekhanee, type with it, and
+[tell us freely](../../issues) about your experience and any difficulty you meet.
+
+Dr. Narayan Raikar
+
 ## Install
 Download `SulekhaneeNativeKeyboard-Setup-<version>.exe` from the
 [releases](../../releases), run it, tick your languages. See the
