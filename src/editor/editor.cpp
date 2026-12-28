@@ -733,6 +733,116 @@ void CheckMenus(HMENU menu) {
     EnableMenuItem(menu, IDM_PASTE, MF_BYCOMMAND | (SendMessageW(g_edit, EM_CANPASTE, CF_UNICODETEXT, 0) ? MF_ENABLED : MF_GRAYED));
 }
 
+// The menu of the Applications key, Shift+F10 and the right click in the text. The texts, with
+// their keys, come from the menu bar; an access key that would repeat here gets another letter.
+std::wstring FreeAccessKey(std::wstring text, std::wstring& used) {
+    size_t p = text.find(L'&');
+    if (p != std::wstring::npos && p + 1 < text.size() && used.find(static_cast<wchar_t>(towlower(text[p + 1]))) == std::wstring::npos) {
+        used += static_cast<wchar_t>(towlower(text[p + 1]));
+        return text;
+    }
+    if (p != std::wstring::npos) text.erase(p, 1);
+    size_t end = std::min(text.find(L'\t'), text.size());
+    for (size_t i = 0; i < end; ++i) {
+        wchar_t k = static_cast<wchar_t>(towlower(text[i]));
+        if (!iswalnum(k) || used.find(k) != std::wstring::npos) continue;
+        used += k;
+        return text.insert(i, 1, L'&');
+    }
+    return text;
+}
+
+HMENU BuildTextMenu() {
+    HMENU bar = GetMenu(g_main);
+    HMENU menu = CreatePopupMenu();
+    std::wstring used;
+    auto add = [&](UINT id) {
+        if (!id) {
+            AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
+            return;
+        }
+        wchar_t text[256] = {};
+        GetMenuStringW(bar, id, text, 256, MF_BYCOMMAND);
+        AppendMenuW(menu, MF_STRING, id, FreeAccessKey(text, used).c_str());
+    };
+    auto addMenu = [&](UINT idInside, const wchar_t* text) {  // a submenu of the menu bar, shared
+        if (HMENU sub = SubMenuByCommand(bar, idInside))
+            AppendMenuW(menu, MF_POPUP, reinterpret_cast<UINT_PTR>(sub), FreeAccessKey(text, used).c_str());
+    };
+    for (UINT id : {IDM_UNDO, IDM_REDO, 0, IDM_CUT, IDM_COPY, IDM_PASTE, IDM_DELETE, IDM_SELECTALL, 0, IDM_FIND, IDM_REPLACE,
+                    IDM_GOTO, 0})
+        add(static_cast<UINT>(id));
+    addMenu(IDM_LANG_ENGLISH, L"Select lan&guage");
+    add(IDM_LANG_TOGGLE);
+    add(0);
+    addMenu(IDM_CONV_LEGACY, L"Con&vert old-font (ANSI) text to Unicode");
+    for (UINT id : {IDM_DIGITS_ASCII, IDM_DIGITS_SCRIPT, IDM_WORDCOUNT, IDM_WHERE}) add(static_cast<UINT>(id));
+    CheckMenus(menu);
+    return menu;
+}
+
+void FreeTextMenu(HMENU menu) {
+    // the submenus belong to the menu bar: take them out, so that they are not destroyed
+    for (int i = GetMenuItemCount(menu) - 1; i >= 0; --i)
+        if (GetSubMenu(menu, i)) RemoveMenu(menu, static_cast<UINT>(i), MF_BYPOSITION);
+    DestroyMenu(menu);
+}
+
+// x and y: the mouse on the screen, or -1 and -1 from the keyboard (then the menu opens at the caret)
+void ShowTextMenu(int x, int y) {
+    RECT rc;
+    GetClientRect(g_edit, &rc);
+    POINT p = {x, y};
+    if (x == -1 && y == -1) {
+        GUITHREADINFO gui = {};
+        gui.cbSize = sizeof(gui);
+        p = {rc.left + 8, rc.top + 8};
+        if (GetGUIThreadInfo(GetCurrentThreadId(), &gui) && gui.hwndCaret == g_edit) {
+            POINT caret = {gui.rcCaret.left, gui.rcCaret.bottom};
+            if (PtInRect(&rc, caret)) p = caret;
+        }
+        ClientToScreen(g_edit, &p);
+    } else {
+        // a right click outside the selected text first puts the caret there
+        POINT c = p;
+        ScreenToClient(g_edit, &c);
+        POINTL at = {c.x, c.y};
+        LONG pos = static_cast<LONG>(SendMessageW(g_edit, EM_CHARFROMPOS, 0, reinterpret_cast<LPARAM>(&at)));
+        CHARRANGE cr = GetSel();
+        if (PtInRect(&rc, c) && pos >= 0 && (cr.cpMin == cr.cpMax || pos < cr.cpMin || pos > cr.cpMax)) SetSel(pos, pos);
+    }
+    HMENU menu = BuildTextMenu();
+    TrackPopupMenu(menu, TPM_LEFTALIGN | TPM_TOPALIGN | TPM_RIGHTBUTTON, p.x, p.y, 0, g_main, nullptr);  // sends WM_COMMAND
+    FreeTextMenu(menu);
+}
+
+// The text box. Rich edit may keep the right click to itself, so the menu is opened here when it does.
+LRESULT CALLBACK EditProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp, UINT_PTR, DWORD_PTR) {
+    static bool shown = false;
+    if (msg == WM_CONTEXTMENU) {
+        POINT p = {static_cast<short>(LOWORD(lp)), static_cast<short>(HIWORD(lp))};
+        RECT rc;
+        GetClientRect(hwnd, &rc);
+        POINT c = p;
+        ScreenToClient(hwnd, &c);
+        if ((p.x != -1 || p.y != -1) && !PtInRect(&rc, c)) return DefSubclassProc(hwnd, msg, wp, lp);  // the scroll bars' menu
+        shown = true;
+        ShowTextMenu(p.x, p.y);
+        return 0;
+    }
+    if (msg == WM_RBUTTONUP) {
+        shown = false;
+        LRESULT r = DefSubclassProc(hwnd, msg, wp, lp);
+        if (!shown) {
+            POINT p = {static_cast<short>(LOWORD(lp)), static_cast<short>(HIWORD(lp))};
+            ClientToScreen(hwnd, &p);
+            ShowTextMenu(p.x, p.y);
+        }
+        return r;
+    }
+    return DefSubclassProc(hwnd, msg, wp, lp);
+}
+
 void ApplyOnTop() {
     SetWindowPos(g_main, g_set.onTop ? HWND_TOPMOST : HWND_NOTOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
 }
@@ -2082,7 +2192,8 @@ int RunSelfTest(const std::wstring& out) {
         // every menu's access keys are unique, and none of the menu bar's is a digit or a
         // minus, so Alt+number and Alt+Minus never open a menu instead
         std::wstring clash;
-        std::vector<HMENU> todo = {GetMenu(g_main)};
+        HMENU textMenu = BuildTextMenu();
+        std::vector<HMENU> todo = {GetMenu(g_main), textMenu};
         while (!todo.empty()) {
             HMENU m = todo.back();
             todo.pop_back();
@@ -2106,6 +2217,15 @@ int RunSelfTest(const std::wstring& out) {
             }
         }
         expect("menu access keys are unique", clash.empty() ? u"" : U(clash), u"");
+        bool full = GetMenuItemCount(textMenu) >= 20;
+        for (int i = 0, n = GetMenuItemCount(textMenu); i < n; ++i) {
+            wchar_t text[256] = {};
+            GetMenuStringW(textMenu, static_cast<UINT>(i), text, 256, MF_BYPOSITION);
+            bool line = GetMenuState(textMenu, static_cast<UINT>(i), MF_BYPOSITION) & MF_SEPARATOR;
+            if (!line && !std::wcschr(text, L'&')) full = false;
+        }
+        FreeTextMenu(textMenu);
+        expect("the menu of the Applications key has its commands", full ? u"yes" : u"no", u"yes");
         HMENU sub = LanguageSubMenu();
         expect("Select language submenu", sub && GetMenuItemCount(sub) == kLangCount + 1 ? u"yes" : u"no", u"yes");
     }
@@ -2246,6 +2366,7 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
                                          ES_AUTOVSCROLL | ES_AUTOHSCROLL | ES_NOHIDESEL | ES_SAVESEL,
                                      0, 0, 100, 100, hwnd, reinterpret_cast<HMENU>(1), g_inst, nullptr);
             if (!g_edit) return -1;
+            SetWindowSubclass(g_edit, EditProc, 1, 0);
             SendMessageW(g_edit, EM_SETTEXTMODE, TM_PLAINTEXT | TM_MULTILEVELUNDO | TM_MULTICODEPAGE, 0);
             SendMessageW(g_edit, EM_EXLIMITTEXT, 0, 0x7FFFFFFE);
             SendMessageW(g_edit, EM_SETUNDOLIMIT, 1000, 0);
