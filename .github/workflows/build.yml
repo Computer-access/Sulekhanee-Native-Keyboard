@@ -123,6 +123,10 @@ jobs:
   typing:
     needs: build
     runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        lang: [kn, sa]
     permissions:
       contents: read
     steps:
@@ -133,4 +137,4 @@ jobs:
           path: output
       - name: Live typing tests
         shell: pwsh
-        run: tests/typing_ci.ps1
+        run: tests/typing_ci.ps1 -Lang ${{ matrix.lang }}

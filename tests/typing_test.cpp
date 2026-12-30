@@ -1,7 +1,9 @@
 // Live typing test for an INSTALLED (registered) Sulekhani profile.
 // Opens a window with an edit control, activates the profile for this process
 // only, types key sequences with SendInput, and checks the edit text.
-//   typing_test.exe kn|sa [rich|plain|cells|bar]
+//   typing_test.exe kn|sa [edit|rich|plain|cells|bar] [layout|mykeys]
+// layout: loads the Sulekhanee keyboard layout first, as after signing in to Windows, so
+// the layout types the consonants and the text service only the vowels (D16, D19).
 // cells / bar: made-up windows that behave like Microsoft Excel (D39): the first
 // character typed in a cell opens the cell editor, another window (in the cell, or
 // the formula bar), which gets the focus and the character.
@@ -29,14 +31,17 @@ struct Product {
     LANGID lang;
     CLSID clsid;
     GUID profile;
+    const wchar_t* klid;
 };
 
 const Product kKn = {0x044B,
                      {0xC6DFA4E9, 0x8238, 0x4725, {0xA2, 0xC9, 0x8C, 0x76, 0x98, 0x1E, 0xDB, 0xB7}},
-                     {0x39EF67C7, 0x62E2, 0x445D, {0x80, 0x1D, 0xAA, 0xA7, 0x4C, 0x6C, 0x7D, 0x2E}}};
+                     {0x39EF67C7, 0x62E2, 0x445D, {0x80, 0x1D, 0xAA, 0xA7, 0x4C, 0x6C, 0x7D, 0x2E}},
+                     L"a501044b"};
 const Product kSa = {0x044F,
                      {0x321F08CD, 0x7B06, 0x4D4A, {0xB1, 0xC9, 0xB0, 0xA2, 0xD5, 0xA8, 0x60, 0x09}},
-                     {0xEF500F14, 0x252D, 0x46B6, {0xBD, 0x33, 0x83, 0xDC, 0xE1, 0x26, 0x0A, 0x13}}};
+                     {0xEF500F14, 0x252D, 0x46B6, {0xBD, 0x33, 0x83, 0xDC, 0xE1, 0x26, 0x0A, 0x13}},
+                     L"a502044f"};
 
 HWND g_edit = nullptr;
 bool g_plain = false;      // "plain": a window that only receives WM_CHAR (no Edit control)
@@ -368,6 +373,10 @@ int main(int argc, char** argv) {
     SetFocus(g_edit);
     Pump(300);
 
+    if (argc > 3 && std::string(argv[3]) == "layout") {
+        HKL hkl = LoadKeyboardLayoutW(p.klid, KLF_NOTELLSHELL);
+        std::printf("loaded layout %08lX\n", (unsigned long)(DWORD_PTR)hkl);
+    }
     ITfInputProcessorProfileMgr* pm = nullptr;
     HRESULT hr = CoCreateInstance(CLSID_TF_InputProcessorProfiles, nullptr, CLSCTX_INPROC_SERVER,
                                   IID_ITfInputProcessorProfileMgr, (void**)&pm);

@@ -2,6 +2,7 @@
 # installer in output\, then types real keys with tests\typing_test.cpp.
 # It INSTALLS Kannada and Sanskrit for the computer: do not run it on your own computer
 # (there, install as usual and run typing_test.exe).
+param([string]$Lang = 'kn')
 $ErrorActionPreference = 'Stop'
 Set-Location (Split-Path $PSScriptRoot)
 if (-not $env:GITHUB_ACTIONS) { throw 'Only for the build computer: this script installs keyboards.' }
@@ -16,17 +17,17 @@ $p = Start-Process $setup.FullName -ArgumentList '/S', '/LANGS=kn,sa', '/LIST=kn
 if ($p.ExitCode) { throw 'the installer failed' }
 
 $failed = @()
-foreach ($lang in 'kn', 'sa') {
+foreach ($mode in 'service', 'layout') {
     foreach ($window in 'edit', 'rich', 'plain', 'cells', 'bar') {
-        "== $lang $window"
+        "== $Lang $window $mode"
         # the start of a window can miss the foreground on a busy computer: try twice
         foreach ($try in 1, 2) {
-            & build\typing_test.exe $lang $window
+            & build\typing_test.exe $Lang $window $mode
             $code = $LASTEXITCODE
             if ($code -ne 3) { break }
             Start-Sleep 3
         }
-        if ($code) { $failed += "$lang $window ($code)" }
+        if ($code) { $failed += "$Lang $window $mode ($code)" }
     }
 }
 if ($failed) { throw "failed: $($failed -join ', ')" }
