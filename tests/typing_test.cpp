@@ -1,10 +1,14 @@
 // Live typing test for an INSTALLED (registered) Sulekhani profile.
 // Opens a window with an edit control, activates the profile for this process
 // only, types key sequences with SendInput, and checks the edit text.
-//   typing_test.exe kn|sa [rich]
+//   typing_test.exe kn|sa [rich|plain|cells|bar]
+// cells / bar: made-up windows that behave like Microsoft Excel (D39): the first
+// character typed in a cell opens the cell editor, another window (in the cell, or
+// the formula bar), which gets the focus and the character.
 // Needs an interactive desktop; the test window takes the foreground, and the
 // test stops at once if it loses the foreground (it never types elsewhere).
 #include <windows.h>
+#include <imm.h>
 #include <msctf.h>
 
 #include <algorithm>
@@ -37,6 +41,8 @@ const Product kSa = {0x044F,
 HWND g_edit = nullptr;
 bool g_plain = false;      // "plain": a window that only receives WM_CHAR (no Edit control)
 std::wstring g_plainText;  // what the plain window received
+HWND g_cellEditor = nullptr;  // "cells" / "bar": the window a cell is edited in
+bool g_editing = false;       // a cell is being edited
 HWND g_main = nullptr;
 int g_keyDelay = 60;  // ms after each key (RichEdit needs more)
 int g_fail = 0;
@@ -148,6 +154,7 @@ std::string Hex(const std::wstring& s) {
 void Run(const char* name, const std::vector<Step>& steps, const std::wstring& want) {
     SetWindowTextW(g_edit, L"");
     g_plainText.clear();
+    g_editing = false;
     SetForegroundWindow(g_main);
     SetFocus(g_edit);
     Pump(100);
@@ -186,6 +193,40 @@ LRESULT CALLBACK PlainProc(HWND h, UINT m, WPARAM w, LPARAM l) {
         return 0;
     }
     if (m == WM_LBUTTONDOWN) SetFocus(h);
+    return DefWindowProcW(h, m, w, l);
+}
+
+// Like Excel: g_edit is the sheet (class EXCEL7) and g_cellEditor the cell editor
+// (EXCEL6) or the formula bar (EXCEL<). Every cell ends with '/' in g_plainText.
+void LeaveCell() {
+    g_plainText += L'/';
+    g_editing = false;
+    SetFocus(g_edit);
+}
+
+LRESULT CALLBACK CellsProc(HWND h, UINT m, WPARAM w, LPARAM l) {
+    switch (m) {
+    case WM_CHAR:
+        if (w == 8) {
+            if (g_editing && !g_plainText.empty()) g_plainText.pop_back();
+        } else if (w >= 32) {
+            if (!g_editing) {
+                g_editing = true;
+                SetFocus(g_cellEditor);
+            }
+            g_plainText += (wchar_t)w;
+        }
+        return 0;
+    case WM_KEYDOWN:
+        if (w == VK_RIGHT || w == VK_RETURN) LeaveCell();
+        break;
+    case WM_LBUTTONDOWN:  // a click on the sheet: another cell
+        if (g_editing) LeaveCell();
+        else SetFocus(g_edit);
+        return 0;
+    default:
+        break;
+    }
     return DefWindowProcW(h, m, w, l);
 }
 
@@ -249,6 +290,33 @@ void KannadaTests() {
     Run("space twice", Keys("k  i"), L"ಕ  ಇ");
 }
 
+// D39: the first letters of a cell. kn and sa share the keys used here.
+void CellTests(bool sa) {
+    auto T = [sa](const wchar_t* kn, const wchar_t* dev) { return std::wstring(sa ? dev : kn); };
+    Run("cell: kaadu", Keys("kAwu"), T(L"ಕಾಡು", L"काडु"));
+    Run("cell: right arrow, kaadu", Keys("kAwu>kAwu"), T(L"ಕಾಡು/ಕಾಡು", L"काडु/काडु"));
+    Run("cell: enter, ki", Keys("kA\nki"), T(L"ಕಾ/ಕಿ", L"का/कि"));
+    Run("cell: click, ku", Keys("kA|ku"), T(L"ಕಾ/ಕು", L"का/कु"));
+    Run("cell: ka a i", Keys("kai"), T(L"ಕಇ", L"कइ"));
+    Run("cell: ka ka aa", Keys("kkA"), T(L"ಕಕಾ", L"कका"));
+    Run("cell: vowel first", Keys("Aw"), T(L"ಆಡ", L"आड"));
+    Run("cell: ka, next cell, vowel", Keys("k>A"), T(L"ಕ/ಆ", L"क/आ"));
+    Run("cell: ka, enter, vowel", Keys("k\nA"), T(L"ಕ/ಆ", L"क/आ"));
+    Run("cell: ka, click, vowel", Keys("k|A"), T(L"ಕ/ಆ", L"क/आ"));
+    Run("cell: ka, backspace, vowel", Keys("k<A"), T(L"ಆ", L"आ"));
+    Run("cell: ka, space, vowel", Keys("k A"), T(L"ಕ ಆ", L"क आ"));
+    Run("cell: ka ; vowel", Keys("k;A"), T(L"ಕ;ಆ", L"क;आ"));
+    Run("cell: two words", Keys("kA kA"), T(L"ಕಾ ಕಾ", L"का का"));
+    if (sa) {
+        Run("cell: avagraha", Keys("ea"), L"एऽ");
+        Run("cell: ka nukta i", Keys("kXi"), L"\u0915\u093C\u093F");
+        Run("cell: double danda", Keys(".."), L"॥");
+    } else {
+        Run("cell: avagraha", Keys("ea"), L"ಎಽ");
+        Run("cell: E ka", Keys("Ek"), L"ಏಕ");
+    }
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -265,8 +333,22 @@ int main(int argc, char** argv) {
                            100, 100, 600, 200, nullptr, nullptr, wc.hInstance, nullptr);
     // "rich" = RichEdit 5; default = classic EDIT. Both use the IMM32 path.
     bool rich = argc > 2 && std::string(argv[2]) == "rich";
-    g_plain = argc > 2 && std::string(argv[2]) == "plain";
-    if (g_plain) {
+    const bool bar = argc > 2 && std::string(argv[2]) == "bar";
+    const bool cells = bar || (argc > 2 && std::string(argv[2]) == "cells");
+    g_plain = cells || (argc > 2 && std::string(argv[2]) == "plain");
+    if (cells) {
+        WNDCLASSW pc = {};
+        pc.lpfnWndProc = CellsProc;
+        pc.hInstance = wc.hInstance;
+        pc.lpszClassName = L"EXCEL7";
+        RegisterClassW(&pc);
+        pc.lpszClassName = bar ? L"EXCEL<" : L"EXCEL6";
+        RegisterClassW(&pc);
+        g_cellEditor = CreateWindowW(pc.lpszClassName, L"", WS_CHILD | WS_VISIBLE, 0, 140, 600, 30, g_main,
+                                     nullptr, wc.hInstance, nullptr);
+        // Its own input context, so the text services see another document (as in Excel).
+        ImmAssociateContext(g_cellEditor, ImmCreateContext());
+    } else if (g_plain) {
         WNDCLASSW pc = {};
         pc.lpfnWndProc = PlainProc;
         pc.hInstance = wc.hInstance;
@@ -277,10 +359,10 @@ int main(int argc, char** argv) {
         LoadLibraryW(L"msftedit.dll");
         g_keyDelay = 400;  // RichEdit shows the text a little later
     }
-    g_edit = CreateWindowW(g_plain ? L"SulekhaniPlain" : rich ? L"RICHEDIT50W" : L"EDIT", L"", WS_CHILD | WS_VISIBLE | ES_MULTILINE, 0, 0,
+    g_edit = CreateWindowW(cells ? L"EXCEL7" : g_plain ? L"SulekhaniPlain" : rich ? L"RICHEDIT50W" : L"EDIT", L"", WS_CHILD | WS_VISIBLE | ES_MULTILINE, 0, 0,
                            600, 200, g_main, nullptr, wc.hInstance, nullptr);
     if (rich) SendMessageW(g_edit, WM_USER + 204 /*EM_SETEDITSTYLE*/, 0x00000008 /*SES_USECTF*/, 0x00000008);
-    std::printf("control: %s\n", g_plain ? "plain window (WM_CHAR only)" : rich ? "RichEdit" : "Edit");
+    std::printf("control: %s\n", bar ? "sheet and formula bar, like Excel" : cells ? "sheet and cell editor, like Excel" : g_plain ? "plain window (WM_CHAR only)" : rich ? "RichEdit" : "Edit");
     SendMessageW(g_edit, WM_SETFONT, (WPARAM)GetStockObject(DEFAULT_GUI_FONT), TRUE);
     SetForegroundWindow(g_main);
     SetFocus(g_edit);
@@ -303,6 +385,8 @@ int main(int argc, char** argv) {
         Run("my key Shift+7 alone = ai", Keys("&"), L"ಐ");
         Run("my key ka Shift+7 = kai", Keys("k&"), L"ಕೈ");
         Run("other keys unchanged", Keys("ke"), L"ಕೆ");
+    } else if (cells) {
+        CellTests(sa);
     } else if (sa) {
         SanskritTests();
     } else {
