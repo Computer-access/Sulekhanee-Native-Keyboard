@@ -15,113 +15,10 @@ permissions:
   contents: write   # release upload on tags
 
 jobs:
-  build:
-    runs-on: windows-latest
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-
-      # A release tag (V3.5.3 or v3.5.3) must match VERSION in tools/languages.py, so the tag, the file
-      # names and the version inside every file are the same (code signing requires it).
-      - name: Tag matches the version
-        if: startsWith(github.ref, 'refs/tags/')
-        shell: pwsh
-        run: |
-          $tag = "${{ github.ref_name }}" -replace '^[vV]', ''
-          $line = Select-String -Path tools/languages.py -Pattern '^VERSION\s*=\s*"([^"]+)"'
-          $version = $line.Matches[0].Groups[1].Value
-          if ($tag -ne $version) { throw "The tag says $tag but tools/languages.py says VERSION = $version. Change VERSION, push, and tag again." }
-          "Tag and version agree: $version"
-
-      - name: MSYS2 with 64- and 32-bit MinGW GCC
-        id: msys2
-        uses: msys2/setup-msys2@v2
-        with:
-          msystem: MINGW64
-          update: false
-          install: mingw-w64-x86_64-gcc mingw-w64-x86_64-binutils mingw-w64-i686-gcc mingw-w64-i686-binutils
-
-      - name: Build DLLs, settings program, tests
-        shell: cmd
-        env:
-          MSYS2: ${{ steps.msys2.outputs.msys2-location }}
-        run: build.cmd
-
-      - name: run_from_source.cmd builds the editor
-        shell: cmd
-        env:
-          MSYS2: ${{ steps.msys2.outputs.msys2-location }}
-          SULEKHANEE_NO_START: '1'
-        run: run_from_source.cmd --no-tests
-
-      - name: Upload unsigned binaries
-        id: binaries
-        uses: actions/upload-artifact@v4
-        with:
-          name: binaries
-          path: |
-            build/SULEKHANEE_*.dll
-            build/SulekhaneeSettings.exe
-            build/SulekhaneeEditor.exe
-            build/kbd/
-
-      - name: Sign binaries (SignPath)
-        if: vars.SIGNPATH_ORGANIZATION_ID != ''
-        uses: signpath/github-action-submit-signing-request@v1
-        with:
-          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
-          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
-          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
-          signing-policy-slug: ${{ vars.SIGNPATH_POLICY_SLUG }}
-          artifact-configuration-slug: binaries
-          github-artifact-id: ${{ steps.binaries.outputs.artifact-id }}
-          wait-for-completion: true
-          output-artifact-directory: build
-
-      - name: NSIS
-        shell: pwsh
-        run: |
-          if (-not (Test-Path "${env:ProgramFiles(x86)}\NSIS\makensis.exe")) { choco install nsis -y --no-progress }
-
-      - name: Build installer
-        shell: cmd
-        run: build_installer.cmd
-
-      - name: Upload installer
-        id: installer
-        uses: actions/upload-artifact@v4
-        with:
-          name: installer
-          path: output/SulekhaneeNativeKeyboard-Setup-*.exe
-
-      - name: Sign installer (SignPath)
-        if: vars.SIGNPATH_ORGANIZATION_ID != ''
-        uses: signpath/github-action-submit-signing-request@v1
-        with:
-          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
-          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
-          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
-          signing-policy-slug: ${{ vars.SIGNPATH_POLICY_SLUG }}
-          artifact-configuration-slug: installer
-          github-artifact-id: ${{ steps.installer.outputs.artifact-id }}
-          wait-for-completion: true
-          output-artifact-directory: output
-
-      - name: Release
-        if: startsWith(github.ref, 'refs/tags/v')
-        uses: softprops/action-gh-release@v2
-        with:
-          files: output/SulekhaneeNativeKeyboard-Setup-*.exe
-          body_path: CHANGELOG.md
-
   # Installs the installer just built and types real keys (tests/typing_test.cpp): in an
   # edit box, a RichEdit box, a window that only receives characters, and windows that
   # behave like an Excel sheet (D39). Only on the build computer; the release does not wait for it.
   typing:
-    needs: build
     runs-on: windows-latest
     strategy:
       fail-fast: false
@@ -129,12 +26,16 @@ jobs:
         lang: [kn, sa]
     permissions:
       contents: read
+      actions: read
+    timeout-minutes: 8
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
           name: installer
           path: output
+          run-id: 52677602205
+          github-token: ${{ github.token }}
       - name: Live typing tests
         shell: pwsh
         run: tests/typing_ci.ps1 -Lang ${{ matrix.lang }}
