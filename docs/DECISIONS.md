@@ -242,7 +242,9 @@ Sanskrit. (D38 is the editor's font converter, PR #6.)
   first ಎ / ए, the nukta and the double danda as the second key of a cell.
 - Tests: `tests/typing_test.cpp` cells / bar, windows with Excel's class names that behave
   like it, typed into with real keys on GitHub's Windows (job "typing"). Before the change
-  they gave ಕಆಡು. Real Excel is not on that computer: TODO-VERIFY.
+  they gave ಕಆಡು and कआडु. Both ways of typing are tested: the text service alone, and with the
+  Sulekhanee layout typing the consonants (D16, D19). Real Excel is not on that computer:
+  TODO-VERIFY.
 
 ## D36. Stray keyboards in a Sulekhanee language are removed (developer 2026-12-15)
 Developer's report (in Kannada): Alt+Shift does not choose the keyboard reliably, and even

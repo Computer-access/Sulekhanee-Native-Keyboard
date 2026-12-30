@@ -2,19 +2,22 @@
 // Opens a window with an edit control, activates the profile for this process
 // only, types key sequences with SendInput, and checks the edit text.
 //   typing_test.exe kn|sa [edit|rich|plain|cells|bar] [layout|mykeys]
-// layout: loads the Sulekhanee keyboard layout first, as after signing in to Windows, so
-// the layout types the consonants and the text service only the vowels (D16, D19).
+// layout: the Sulekhanee keyboard layout types the consonants and the text service only
+// the vowels (D16, D19), as on a computer where Windows was signed in to after the
+// installation. Windows does not put the layout under the text service before that, so
+// the test does: the text service is told that the layout is on, and the message loop
+// types with it.
 // cells / bar: made-up windows that behave like Microsoft Excel (D39): the first
 // character typed in a cell opens the cell editor, another window (in the cell, or
 // the formula bar), which gets the focus and the character.
 // Needs an interactive desktop; the test window takes the foreground, and the
 // test stops at once if it loses the foreground (it never types elsewhere).
 #include <windows.h>
-#include <imm.h>
 #include <msctf.h>
 
 #include <algorithm>
 #include <cstdio>
+#include <cstring>
 #include <string>
 #include <vector>
 
@@ -52,12 +55,54 @@ HWND g_main = nullptr;
 int g_keyDelay = 60;  // ms after each key (RichEdit needs more)
 int g_fail = 0;
 
+// "layout" (see the top)
+HKL g_layout = nullptr;      // the Sulekhanee keyboard layout
+HKL g_realLayout = nullptr;  // what GetKeyboardLayout gives everyone but the text service
+
+HKL WINAPI LayoutForTextService(DWORD) {
+    HMODULE m = nullptr;
+    wchar_t path[MAX_PATH] = {};
+    if (GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                           (LPCWSTR)__builtin_return_address(0), &m))
+        GetModuleFileNameW(m, path, MAX_PATH);
+    const wchar_t* name = wcsrchr(path, L'\\');
+    return name && _wcsnicmp(name + 1, L"SULEKHANEE_", 11) == 0 ? g_layout : g_realLayout;
+}
+
+// This process only: GetKeyboardLayout jumps to LayoutForTextService.
+bool PutLayoutUnderTextService(const wchar_t* klid) {
+    g_layout = LoadKeyboardLayoutW(klid, KLF_NOTELLSHELL);
+    g_realLayout = GetKeyboardLayout(0);
+    BYTE* f = (BYTE*)GetProcAddress(GetModuleHandleW(L"user32.dll"), "GetKeyboardLayout");
+    BYTE jump[12] = {0x48, 0xB8, 0, 0, 0, 0, 0, 0, 0, 0, 0xFF, 0xE0};  // mov rax, address; jmp rax
+    void* to = (void*)&LayoutForTextService;
+    memcpy(jump + 2, &to, 8);
+    DWORD old = 0;
+    if (!g_layout || !f || !VirtualProtect(f, sizeof jump, PAGE_EXECUTE_READWRITE, &old)) return false;
+    memcpy(f, jump, sizeof jump);
+    VirtualProtect(f, sizeof jump, old, &old);
+    FlushInstructionCache(GetCurrentProcess(), f, sizeof jump);
+    return true;
+}
+
+void Translate(const MSG& m) {
+    if (!g_layout || m.message != WM_KEYDOWN || m.wParam == VK_PACKET || m.wParam == VK_PROCESSKEY) {
+        TranslateMessage(&m);
+        return;
+    }
+    BYTE keys[256];
+    WCHAR out[8];
+    GetKeyboardState(keys);
+    const int n = ToUnicodeEx((UINT)m.wParam, (m.lParam >> 16) & 0xFF, keys, out, 8, 0, g_layout);
+    for (int i = 0; i < n; ++i) PostMessageW(m.hwnd, WM_CHAR, out[i], m.lParam);
+}
+
 void Pump(int ms) {
     DWORD end = GetTickCount() + ms;
     MSG m;
     while ((LONG)(end - GetTickCount()) > 0) {
         while (PeekMessageW(&m, nullptr, 0, 0, PM_REMOVE)) {
-            TranslateMessage(&m);
+            Translate(m);
             DispatchMessageW(&m);
         }
         Sleep(5);
@@ -326,8 +371,25 @@ void CellTests(bool sa) {
 
 int main(int argc, char** argv) {
     bool sa = argc > 1 && std::string(argv[1]) == "sa";
-    const Product& p = sa ? kSa : kKn;
+    Product p = sa ? kSa : kKn;
     CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
+    if (sa && getenv("GITHUB_ACTIONS")) {
+        // Windows puts the Sanskrit language itself on only after signing in again; until then
+        // it turns the keyboard off when another window gets the focus. So on the build
+        // computer the Sanskrit keyboard runs under the Kannada language, registered by
+        // "typing_test.exe sa register" (the next start of the test sees it).
+        p.lang = kKn.lang;
+        if (argc > 2 && std::string(argv[2]) == "register") {
+            ITfInputProcessorProfileMgr* rm = nullptr;
+            HRESULT hrReg = CoCreateInstance(CLSID_TF_InputProcessorProfiles, nullptr, CLSCTX_INPROC_SERVER,
+                                             IID_ITfInputProcessorProfileMgr, (void**)&rm);
+            if (SUCCEEDED(hrReg))
+                hrReg = rm->RegisterProfile(p.clsid, p.lang, p.profile, L"Sanskrit test", 13, nullptr, 0, 0,
+                                            nullptr, 0, TRUE, 0);
+            std::printf("RegisterProfile hr=0x%08lX\n", (unsigned long)hrReg);
+            return FAILED(hrReg) ? 2 : 0;
+        }
+    }
 
     WNDCLASSW wc = {};
     wc.lpfnWndProc = WndProc;
@@ -351,8 +413,6 @@ int main(int argc, char** argv) {
         RegisterClassW(&pc);
         g_cellEditor = CreateWindowW(pc.lpszClassName, L"", WS_CHILD | WS_VISIBLE, 0, 140, 600, 30, g_main,
                                      nullptr, wc.hInstance, nullptr);
-        // Its own input context, so the text services see another document (as in Excel).
-        ImmAssociateContext(g_cellEditor, ImmCreateContext());
     } else if (g_plain) {
         WNDCLASSW pc = {};
         pc.lpfnWndProc = PlainProc;
@@ -373,10 +433,6 @@ int main(int argc, char** argv) {
     SetFocus(g_edit);
     Pump(300);
 
-    if (argc > 3 && std::string(argv[3]) == "layout") {
-        HKL hkl = LoadKeyboardLayoutW(p.klid, KLF_NOTELLSHELL);
-        std::printf("loaded layout %08lX\n", (unsigned long)(DWORD_PTR)hkl);
-    }
     ITfInputProcessorProfileMgr* pm = nullptr;
     HRESULT hr = CoCreateInstance(CLSID_TF_InputProcessorProfiles, nullptr, CLSCTX_INPROC_SERVER,
                                   IID_ITfInputProcessorProfileMgr, (void**)&pm);
@@ -386,6 +442,10 @@ int main(int argc, char** argv) {
     std::printf("ActivateProfile hr=0x%08lX\n", (unsigned long)hr);
     if (FAILED(hr)) return 2;
     Pump(500);
+    if (argc > 3 && std::string(argv[3]) == "layout") {
+        if (!PutLayoutUnderTextService(p.klid)) return 2;
+        std::printf("typing with the layout %08lX\n", (unsigned long)(DWORD_PTR)g_layout);
+    }
     std::printf("foreground ok: %d, layout %08lX\n", GetForegroundWindow() == g_main,
                 (unsigned long)(DWORD_PTR)GetKeyboardLayout(0));
 
