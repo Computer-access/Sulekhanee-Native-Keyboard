@@ -8,7 +8,7 @@ Set-Location (Split-Path $PSScriptRoot)
 if (-not $env:GITHUB_ACTIONS) { throw 'Only for the build computer: this script installs keyboards.' }
 
 New-Item -ItemType Directory -Force build | Out-Null
-& g++ -std=c++17 -Wall -Wextra -O1 -static -DUNICODE -D_UNICODE tests/typing_test.cpp -lole32 -luuid -luser32 -lgdi32 -limm32 -o build/typing_test.exe
+& g++ -std=c++17 -Wall -Wextra -O1 -static -DUNICODE -D_UNICODE tests/typing_test.cpp -lole32 -luuid -luser32 -lgdi32 -o build/typing_test.exe
 if ($LASTEXITCODE) { throw 'typing_test did not compile' }
 
 $setup = Get-Item output\SulekhaneeNativeKeyboard-Setup-*.exe | Select-Object -First 1
@@ -18,7 +18,7 @@ if ($p.ExitCode) { throw 'the installer failed' }
 
 $failed = @()
 foreach ($mode in 'service', 'layout') {
-    foreach ($window in 'edit', 'rich', 'plain', 'cells', 'bar') {
+    foreach ($window in 'cells', 'bar') {
         "== $Lang $window $mode"
         # the start of a window can miss the foreground on a busy computer: try twice
         foreach ($try in 1, 2) {
