@@ -75,6 +75,9 @@ number. Record a layout change in `docs/DECISIONS.md` and `CHANGELOG.md`.
 ## Tests
 - `build.cmd` runs the keyboard file tests (`tools/test_layouts.py`), the engine tests
   (`tests/engine_test.cpp`, all languages) and a COM smoke test for every DLL.
+- On GitHub, the job "typing" installs the new installer and types real keys in an edit box, a
+  RichEdit box, a plain window and windows that behave like Excel
+  (`tests\typing_ci.ps1`, `tests\typing_test.cpp`), in Kannada and Sanskrit.
 - Live tests type real keys and take over the keyboard and the foreground window; run
   them only when nobody uses the computer. They change nothing permanently.
   - `tests\nvda_check.ps1 -Product kn` - Edit, RichEdit and WPF boxes (installed keyboard
