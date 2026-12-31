@@ -211,6 +211,28 @@ Now: nothing writes a Sulekhanee KLID into Substitutes (HKCU or the sign-in scre
 HKU\.DEFAULT); installer, langlist.ps1 and Settings set such an entry back to 00000409.
 Takes effect at the next sign-in.
 
+## D38. Nudi / Baraha to Unicode: what did not convert (developer 2026-12-25)
+The developer asked (in Kannada) that the editor convert ASCII Kannada correctly and clearly,
+tested with every kind of character. The converter (D34, a port of ASCII2Unicode) was run on
+671 Nudi syllables, every byte 0x21-0xFF alone and after a consonant, and 20,000 random
+words built from consonants, signs, vattaksharas and arkavattu. Fixed:
+- A halant or vowel sign glyph (ï Á Â É Ë) after a consonant whose full form has no stem in
+  the table stayed as a Latin letter: ಙ್ ಞ್ ಜ್ ಬ್ ಲ್ ಮ್ ಯ್ ಝ್, ಙಾ ಙಿ ಙೆ ಙೊ ಙೌ, ಞಾ ಞೆ...
+  Such a glyph is now the sign itself; a stray À after a consonant or sign adds nothing.
+- À typed twice or after É (ÀÀ, ÉÉ, ÉÀ: ಯೆ written AiÉÀÄ, ಗೆ written UÉÀ) left a À.
+- ಙ vattakshara Ð; ಱ (¾õ, ¾) and ೞ (¿õ, ¿); ೠ (IÆ, as ಋ is IÄ).
+- ø (ೃ under a vattakshara: ಸ್ಕೃ); Å and Ç (u and uu of ಪ ಫ ವ) after a vattakshara (ಪ್ಪು).
+- Arkavattu after a consonant with vattaksharas went before the last consonant only
+  (ಥ್ರ್ಯ); now before the whole conjunct (ಸಾಮರ್ಥ್ಯ, ಕಾರ್ಯ, ರ್ಮ್ಯಾ). Also in ASCII2Unicode.
+- Text from other programs: Greek mu (U+03BC, what Unicode compatibility folding makes of
+  µ) is read as µ (ಷ); a no-break space separates words like a space.
+- Tests (`tests/editor_test.cpp`): each case above, and every consonant with halant, aa, u,
+  uu, vocalic r, anusvara, visarga, all 35 vattaksharas and arkavattu. The four old-font
+  converters were also run on random text with address and undefined-behaviour checks.
+- Not changed: English words in the converted text are read as Nudi too (the same letters);
+  convert a selection when the text mixes English and Nudi.
+Version 3.8.5 (developer's choice).
+
 ## D37. Space, Enter and Tab leave a known word boundary (2026-12-14)
 Developer's report: after Alt+Shift, in some apps a vowel at the start of a word still
 comes out as the matra. Cause found: Space, Enter and Tab are typed by the app itself; the
