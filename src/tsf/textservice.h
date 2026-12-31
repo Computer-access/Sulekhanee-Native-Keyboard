@@ -109,6 +109,10 @@ private:
     bool IsContextUsable(ITfContext* ctx) const;
     void NoteUnhandledKey(WPARAM vk);
     void Disarm();
+    // D39: Excel's cell editor is another window than the sheet.
+    static bool IsExcelWindow(HWND h);
+    void DisarmForFocusChange();
+    void ResumeInCellEditor(ITfContext* ctx);
     bool CaretMatches(LONG acp) const;
     static LRESULT CALLBACK MouseProc(int code, WPARAM wp, LPARAM lp);
     static LRESULT CALLBACK GetMsgProc(int code, WPARAM wp, LPARAM lp);
@@ -132,6 +136,9 @@ private:
     LONG runStartAcp_ = -1;           // caret before the first write of this run
     bool backspaceSeen_ = false;      // app-handled Backspace since our last write
     std::u16string recent_;           // last characters we wrote in this run (max 8)
+    HWND typedHwnd_ = nullptr;        // the window that had the focus at our last write
+    std::u16string cellText_;         // D39: typed in an Excel sheet just before the focus moved
+    HWND cellRoot_ = nullptr;         // the Excel window it was typed in
     HHOOK mouseHook_ = nullptr;       // thread-local: a click moves the caret
     HHOOK msgHook_ = nullptr;         // thread-local: keys the sink never sees, Backspace
     ITfComposition* pendingComp_ = nullptr;  // open word composition (document-based apps)

@@ -231,6 +231,11 @@ LRESULT CALLBACK CTextService::GetMsgProc(int code, WPARAM wp, LPARAM lp) {
             // An app that never turned our Backspace into a character: the waiting
             // text still lands before this key does anything.
             if (s->injectedBackspaces_ == 0) s->PostTextAfterBackspace();
+            if (!s->cellText_.empty()) {
+                ITfContext* c = s->FocusContext();
+                s->ResumeInCellEditor(c);
+                SafeRelease(c);
+            }
             s->UpdateLayoutAssist();
             const KeyInput key = s->MakeKey(vk, m->lParam);
             if (s->passVk_ && vk == s->passVk_) {
@@ -419,6 +424,7 @@ void CTextService::NoteUnhandledKey(WPARAM vk) {
         GetKeyState(VK_MENU) >= 0) {
         armedCtx_ = FocusContext();  // AddRef'd (or null)
         armed_ = armedCtx_ != nullptr;
+        typedHwnd_ = GetFocus();
         if (armed_) recent_ = u" ";
         DBG("word boundary (vk=%02X)", (unsigned)vk);
     }
@@ -442,7 +448,55 @@ void CTextService::Disarm() {
     lastAcp_ = runStartAcp_ = -1;
     backspaceSeen_ = false;
     recent_.clear();
+    cellText_.clear();
     engine_.Reset();
+}
+
+// Excel's own windows: the sheet (EXCEL7), the cell editor (EXCEL6), the formula bar (EXCEL<).
+bool CTextService::IsExcelWindow(HWND h) {
+    if (!h) return false;
+    wchar_t cls[64] = {};
+    GetClassNameW(h, cls, 64);
+    return wcsncmp(cls, L"EXCEL", 5) == 0;
+}
+
+// D39: the first character typed on an Excel sheet opens the cell editor, another window,
+// and the focus moves there with that character. What was typed on the sheet is kept until
+// the next key, which either comes to the editor (ResumeInCellEditor) or forgets it. Keys
+// that move the caret and clicks forget it too (Disarm). TSF can report the change in
+// several steps, so nothing is decided here.
+void CTextService::DisarmForFocusChange() {
+    std::u16string text;
+    HWND root = nullptr;
+    if (armed_) {
+        wchar_t cls[64] = {};
+        if (typedHwnd_) GetClassNameW(typedHwnd_, cls, 64);
+        if (lstrcmpW(cls, L"EXCEL7") == 0) {
+            text = recent_;
+            root = GetAncestor(typedHwnd_, GA_ROOT);
+        }
+    } else {
+        text.swap(cellText_);
+        root = cellRoot_;
+    }
+    Disarm();
+    cellText_.swap(text);
+    cellRoot_ = root;
+}
+
+void CTextService::ResumeInCellEditor(ITfContext* ctx) {
+    if (cellText_.empty()) return;
+    std::u16string text;
+    text.swap(cellText_);
+    HWND focus = GetFocus();
+    if (armed_ || !IsExcelWindow(focus) || GetAncestor(focus, GA_ROOT) != cellRoot_) return;
+    SafeRelease(armedCtx_);
+    armedCtx_ = ctx;
+    if (armedCtx_) armedCtx_->AddRef();
+    armed_ = true;
+    recent_ = text;
+    typedHwnd_ = focus;
+    DBG("resumed in the Excel cell editor: %u chars", (unsigned)recent_.size());
 }
 
 bool CTextService::CaretMatches(LONG acp) const {
@@ -455,7 +509,7 @@ bool CTextService::CaretMatches(LONG acp) const {
 STDMETHODIMP CTextService::OnSetFocus(BOOL foreground) {
     (void)foreground;
     DBG("KeySink OnSetFocus %d", (int)foreground);
-    Disarm();
+    DisarmForFocusChange();
     if (foreground) LoadMyKeys();
     return S_OK;
 }
@@ -467,6 +521,7 @@ STDMETHODIMP CTextService::OnTestKeyDown(ITfContext* ctx, WPARAM wp, LPARAM lp, 
         DBG("OnTestKeyDown VK_PACKET");
         return S_OK;  // Unicode input passes through untouched
     }
+    ResumeInCellEditor(ctx);
     if (!IsContextUsable(ctx)) {
         // D18: with our layout active, a vowel key must not reach it (it would
         // type the matra); OnKeyDown writes it without a context. Fields that
@@ -538,6 +593,7 @@ void CTextService::RecordTyped(ITfContext* ctx, const std::u16string& text) {
     recent_ += text;
     if (recent_.size() > 8) recent_.erase(0, recent_.size() - 8);
     armed_ = true;
+    typedHwnd_ = GetFocus();
     lastAcp_ = -1;  // the app moves the caret itself
     backspaceSeen_ = false;
     DBG("  layout typed %u chars [%04X]", (unsigned)text.size(), text.empty() ? 0u : (unsigned)text[0]);
@@ -870,6 +926,7 @@ bool CTextService::WriteWithoutContext(ITfContext* ctx, const KeyInput& key) {
     recent_ += res.text;
     if (recent_.size() > 8) recent_.erase(0, recent_.size() - 8);
     armed_ = true;
+    typedHwnd_ = focus;
     lastAcp_ = -1;  // the app moves the caret itself
     backspaceSeen_ = false;
     return true;
@@ -1073,6 +1130,9 @@ HRESULT CTextService::ReadCaret(TfEditCookie ec, ITfContext* ctx, CaretInfo* ci)
             before = continues ? recent_.substr(recent_.size() > 2 ? recent_.size() - 2 : 0) : docBefore;
         } else if (!shadowContext) {
             before = docBefore;
+            // D39: a cell editor that has just opened may not show its first character yet
+            if (before.empty() && continues && IsExcelWindow(GetFocus()))
+                before = recent_.substr(recent_.size() > 2 ? recent_.size() - 2 : 0);
         } else if (ReadBeforeFromControl(&before)) {
             // Edit / RichEdit control told us
         } else if (continues) {
@@ -1223,6 +1283,7 @@ HRESULT CTextService::DoKey(TfEditCookie ec, ITfContext* ctx, const KeyInput& ke
     recent_ += res.text;
     if (recent_.size() > 8) recent_.erase(0, recent_.size() - 8);
     armed_ = true;
+    typedHwnd_ = GetFocus();
     lastAcp_ = RangeStartAcp(caret);
     DBG("  wrote, caret acp now %ld", lastAcp_);
     backspaceSeen_ = false;
@@ -1241,12 +1302,12 @@ STDMETHODIMP CTextService::OnSetFocus(ITfDocumentMgr* f, ITfDocumentMgr* p) {
     (void)p;
     DBG("ThreadMgr OnSetFocus %p <- %p", (void*)f, (void*)p);
     FlushPendingComposition();
-    Disarm();
+    DisarmForFocusChange();
     LoadMyKeys();  // D21: changes saved in Settings work when a window gets the focus
     return S_OK;
 }
 STDMETHODIMP CTextService::OnPushContext(ITfContext*) { return S_OK; }
 STDMETHODIMP CTextService::OnPopContext(ITfContext*) {
-    Disarm();
+    DisarmForFocusChange();
     return S_OK;
 }

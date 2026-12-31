@@ -247,6 +247,27 @@ Also found: "Let me use a different keyboard for each app window" (Windows setti
 Sulekhanee Settings) makes Alt+Shift change the language of the current window only; every
 other window keeps its own language, and new windows start with the default one.
 
+## D39. Excel: what was typed on the sheet counts in the cell editor (developer 2026-12-30)
+Developer's report (in Kannada): in Excel, on moving to a cell and typing a word, only the
+first vowel comes as the standalone vowel: ಕಾಡು typed as k, Shift+A... gives ಕಆಡು. The same in
+Sanskrit. (D38 is the editor's font converter, PR #6.)
+- Cause: a selected cell is not being edited yet. The sheet is one window (class `EXCEL7`);
+  the first character opens the cell editor, another window (`EXCEL6`, or the formula bar
+  `EXCEL<` when editing in cells is off), and the focus moves there with the character. The
+  text service forgets everything at a focus change (R3.3), so the consonant was gone when
+  the vowel key came. From the second letter on, everything is typed in the editor window.
+- Now what was typed on an `EXCEL7` window is kept over the focus change until the next
+  key. If that key comes to an Excel window under the same main window, the memory goes on
+  there. Arrows, Enter, Tab, Escape, shortcuts and clicks forget it, as everywhere, so a
+  vowel at the start of the next cell stays a standalone vowel. No other app is changed.
+- It also repairs the `a` key after the first consonant (it wrote ಅ), the avagraha after a
+  first ಎ / ए, the nukta and the double danda as the second key of a cell.
+- Tests: `tests/typing_test.cpp` cells / bar, windows with Excel's class names that behave
+  like it, typed into with real keys on GitHub's Windows (job "typing"). Before the change
+  they gave ಕಆಡು and कआडु. Both ways of typing are tested: the text service alone, and with the
+  Sulekhanee layout typing the consonants (D16, D19). Real Excel is not on that computer:
+  TODO-VERIFY.
+
 ## D36. Stray keyboards in a Sulekhanee language are removed (developer 2026-12-15)
 Developer's report (in Kannada): Alt+Shift does not choose the keyboard reliably, and even
 when it does, matras come where a standalone vowel should, in any app (Notepad, edit boxes).

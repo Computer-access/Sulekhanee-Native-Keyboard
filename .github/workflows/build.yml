@@ -120,3 +120,25 @@ jobs:
         with:
           files: output/SulekhaneeNativeKeyboard-Setup-*.exe
           body_path: CHANGELOG.md
+
+  # Installs the installer just built and types real keys (tests/typing_test.cpp): in an
+  # edit box, a RichEdit box, a window that only receives characters, and windows that
+  # behave like an Excel sheet (D39). Only on the build computer; the release does not wait for it.
+  typing:
+    needs: build
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        lang: [kn, sa]
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: installer
+          path: output
+      - name: Live typing tests
+        shell: pwsh
+        run: tests/typing_ci.ps1 -Lang ${{ matrix.lang }}
